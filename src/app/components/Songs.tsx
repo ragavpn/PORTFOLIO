@@ -550,9 +550,17 @@ export function Songs() {
             <span className="text-black/50">{totalFormatted}</span>
           </div>
         </div>
+      </div>
+
+      {/* Right Aligned Panel Container */}
+      <div
+        className="absolute right-[4vw] md:right-[40px] top-[0px] w-[1140px] h-[1080px] origin-top-right z-20 pointer-events-none"
+        style={{ transform: `scale(${scale})` }}
+      >
+        <div className="relative w-full h-full pointer-events-auto">
 
         {/* ARTIST NAME */}
-        <div className="absolute left-[740px] top-[127px] w-[736px] flex flex-col z-10" data-name="Artist Name">
+        <div className="absolute left-[0px] top-[127px] w-[736px] flex flex-col z-10" data-name="Artist Name">
           <AnimatePresence mode="wait">
             <motion.div
               key={`artist-${activeSongId}-${currentArtistIndex}`}
@@ -569,7 +577,7 @@ export function Songs() {
 
         {/* GENRES — animated on song change */}
         <div
-          className="absolute left-[740px] z-10 transition-all duration-500 ease-[cubic-bezier(0.76,0,0.24,1)]"
+          className="absolute left-[0px] z-10 transition-all duration-500 ease-[cubic-bezier(0.76,0,0.24,1)]"
           style={{ top: artistLines.length === 1 ? "296px" : "408px" }}
           data-name="Genres"
         >
@@ -592,7 +600,7 @@ export function Songs() {
         </div>
 
         {/* SONGS LIST */}
-        <div className="absolute left-[740px] right-[0px] top-[516px] flex flex-col gap-[36px] z-10" data-name="Top Songs">
+        <div className="absolute left-[0px] right-[0px] top-[516px] flex flex-col gap-[36px] z-10" data-name="Top Songs">
           {/* Header */}
           <div className="flex justify-between w-full items-center pl-[20px] pr-[10px]">
             <div className="flex items-center gap-[24px]">
@@ -654,8 +662,8 @@ export function Songs() {
                   <motion.div
                     initial={{ opacity: 0, y: 20 }}
                     whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, margin: "-50px" }}
-                    transition={{ delay: i * 0.04, duration: 0.4 }}
+                    viewport={{ once: true, margin: "-20px" }}
+                    transition={{ delay: i < 8 ? i * 0.04 : 0.05, duration: 0.4 }}
                     key={song.id}
                     onClick={() => handleSongClick(song.id)}
                     data-cursor={isActive && isPlaying ? "pause" : "play"}
@@ -705,7 +713,7 @@ export function Songs() {
 
         {/* Hanging Tag */}
         <div 
-          className="absolute right-[-80px] top-[90px] w-[270px] h-[339px] z-30" 
+          className="absolute right-[-20px] top-[90px] w-[270px] h-[339px] z-30" 
           data-name="Hanging Tag"
         >
           {/* Interactive Physics Zone Bounds */}
@@ -732,6 +740,8 @@ export function Songs() {
           <div className="absolute left-[128px] top-[-26px] w-[52px] h-[52px] pointer-events-none z-10">
              <img src={imgPin} alt="Pin" className="absolute inset-0 w-full h-full object-contain drop-shadow-sm" />
           </div>
+        </div>
+        
         </div>
       </div>
     </section>
