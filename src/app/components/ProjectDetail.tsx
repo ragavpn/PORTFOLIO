@@ -1118,7 +1118,7 @@ function ProjectContent({ slug }: { slug: string }) {
         <div className="sticky top-0 w-full h-screen bg-[#090909] overflow-hidden z-0">
           
           {/* SEE NEXT header */}
-          <div className="absolute top-[100px] left-0 w-full flex items-start justify-between px-10">
+          <div className="absolute top-[90px] md:top-[100px] left-0 w-full flex items-start justify-between gap-4 px-5 md:px-10">
             <p className="font-['Mango_Grotesque',sans-serif] text-[clamp(35px,4vw,72px)] text-[#fffcf3] leading-none">
               SEE NEXT
             </p>
@@ -1128,7 +1128,7 @@ function ProjectContent({ slug }: { slug: string }) {
           </div>
           
           {/* Top Divider */}
-          <div className="absolute top-[180px] left-10 right-10 h-px bg-white/20" />
+          <div className="absolute top-[150px] md:top-[180px] left-5 right-5 md:left-10 md:right-10 h-px bg-white/20" />
           {/* Center Column Container */}
           <div 
             className="absolute top-[50%] left-[50%] -translate-x-[50%] -translate-y-[50%] flex flex-col items-start mt-[10px]"
@@ -1163,7 +1163,7 @@ function ProjectContent({ slug }: { slug: string }) {
           </div>
 
           {/* HOME / VISIT Absolute Triggers */}
-          <div className="absolute top-[50%] -translate-y-[50%] left-0 w-full px-10 flex justify-between items-center pointer-events-none mt-[26px]">
+          <div className="absolute bottom-[96px] md:bottom-auto md:top-[50%] md:-translate-y-[50%] left-0 w-full px-5 md:px-10 flex justify-between items-center pointer-events-none md:mt-[26px]">
             <button
               onClick={handleHome}
               className="font-['Inter_Display',sans-serif] font-medium text-[24px] text-[#fffcf3] tracking-[-0.72px] pointer-events-auto transition-opacity"
@@ -1190,19 +1190,19 @@ function ProjectContent({ slug }: { slug: string }) {
           </div>
 
           {/* Bottom Info Details */}
-          <div className="absolute bottom-[40px] left-0 w-full px-10 flex items-center justify-between">
-             <div className="flex items-center gap-[51px]">
+          <div className="absolute bottom-[32px] md:bottom-[40px] left-0 w-full px-5 md:px-10 flex items-center justify-between gap-3">
+             <div className="flex items-center gap-4 md:gap-[51px] whitespace-nowrap">
                 <div className="flex items-center gap-[15px]">
                    <div className="w-[8px] h-[8px] bg-[#fffcf3] rounded-full" />
-                   <p className="font-['Inter_Display',sans-serif] font-medium text-[18px] text-[#fffcf3] tracking-[-0.6px] whitespace-pre">
+                   <p className="font-['Inter_Display',sans-serif] font-medium text-[14px] md:text-[18px] text-[#fffcf3] tracking-[-0.6px] whitespace-pre">
                      BANGALORE,  INDIA
                    </p>
                 </div>
-                <div className="flex items-center gap-[11px] font-['Inter_Display',sans-serif] font-medium text-[18px] text-[#fffcf3] tracking-[-0.6px]">
+                <div className="flex items-center gap-[11px] font-['Inter_Display',sans-serif] font-medium text-[14px] md:text-[18px] text-[#fffcf3] tracking-[-0.6px] whitespace-nowrap">
                    <p>{istTime}</p>
                    <p>GMT +5:30</p>
                 </div>
-                <p className="font-['Inter_Display',sans-serif] font-medium text-[18px] text-[#fffcf3] tracking-[-0.6px]">
+                <p className="hidden lg:block font-['Inter_Display',sans-serif] font-medium text-[18px] text-[#fffcf3] tracking-[-0.6px]">
                    12.9826° N, 77.7377° E
                 </p>
              </div>
@@ -1221,7 +1221,7 @@ function ProjectContent({ slug }: { slug: string }) {
         style={nextProject ? { marginTop: "-100vh" } : undefined}
       >
       {/* ── HERO ── */}
-      <section className="w-full bg-[#090909] pt-16 pb-0 px-[98px] relative overflow-hidden">
+      <section className="w-full bg-[#090909] pt-20 md:pt-16 pb-0 px-5 sm:px-10 lg:px-[98px] relative overflow-hidden">
         <h1
           className="font-['Mango_Grotesque',sans-serif] text-[clamp(80px,17vw,280px)] text-[#fffcf3] leading-none text-center w-full tracking-tight"
           style={{ fontWeight: 400 }}
@@ -1233,9 +1233,9 @@ function ProjectContent({ slug }: { slug: string }) {
         <div className="w-full h-px bg-white/20 mt-2" />
 
         {/* Tags + Tech Icons row */}
-        <div className="flex items-center justify-between mt-8 pb-8">
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-5 mt-6 md:mt-8 pb-8">
           {/* Tags */}
-          <div className="flex gap-[21px] flex-wrap items-center">
+          <div className="flex gap-[10px] md:gap-[21px] flex-wrap items-center">
             {project.tags.map((tag) => (
               <div
                 key={tag}
@@ -1297,7 +1297,7 @@ function ProjectContent({ slug }: { slug: string }) {
           </div>
 
           {/* Tech Stack Icons — 44.5px version */}
-          <div className="flex gap-[10px]">
+          <div className="flex gap-[10px] flex-wrap">
             {project.techStack.map((tech) => (
               <div
                 key={tech.name}
@@ -1315,39 +1315,54 @@ function ProjectContent({ slug }: { slug: string }) {
         </div>
 
         {/* Category / Role / Team card */}
-        <div className="border border-white/15 rounded-[17px] w-full mt-[70px] mb-[100px] px-12 py-8 flex flex-row items-stretch justify-between gap-6">
-          <div className="flex flex-col gap-[18px] flex-1 min-w-0 pr-4">
-            <p className="font-['Inter_Display',sans-serif] font-medium text-[24px] text-white/60 tracking-[-0.72px]">
+        <div className="border border-white/15 rounded-[17px] w-full mt-[40px] md:mt-[70px] mb-[60px] md:mb-[100px] px-6 py-6 md:px-12 md:py-8 flex flex-col md:flex-row items-stretch justify-between gap-6">
+          <div className="flex flex-col gap-[10px] md:gap-[18px] flex-1 min-w-0 md:pr-4">
+            <p className="font-['Inter_Display',sans-serif] font-medium text-[16px] md:text-[24px] text-white/60 tracking-[-0.72px]">
               CATEGORY
             </p>
-            <p className="font-['Inter_Display',sans-serif] text-[35px] text-[#fffcf3] tracking-[-1.2px] break-words whitespace-normal leading-[1.1]">
+            <p className="font-['Inter_Display',sans-serif] text-[26px] md:text-[35px] text-[#fffcf3] tracking-[-1.2px] break-words whitespace-normal leading-[1.1]">
               {project.category}
             </p>
           </div>
           
-          <div className="flex flex-col gap-[18px] items-center text-center flex-1 min-w-0 px-4">
-            <p className="font-['Inter_Display',sans-serif] font-medium text-[24px] text-white/60 tracking-[-0.72px]">
+          <div className="flex flex-col gap-[10px] md:gap-[18px] items-start text-left md:items-center md:text-center flex-1 min-w-0 md:px-4">
+            <p className="font-['Inter_Display',sans-serif] font-medium text-[16px] md:text-[24px] text-white/60 tracking-[-0.72px]">
               ROLE
             </p>
-            <div className="relative inline-block text-center max-w-full">
-              <p className="font-['Inter_Display',sans-serif] text-[35px] text-[#fffcf3] tracking-[-1.2px] break-words whitespace-normal leading-[1.1]">
+            <div className="relative inline-block text-left md:text-center max-w-full">
+              <p className="font-['Inter_Display',sans-serif] text-[26px] md:text-[35px] text-[#fffcf3] tracking-[-1.2px] break-words whitespace-normal leading-[1.1]">
                 {project.role}
               </p>
               <FloatingCursor />
             </div>
           </div>
           
-          <div className="flex flex-col gap-[18px] items-end text-right flex-1 min-w-0 pl-4">
-            <p className="font-['Inter_Display',sans-serif] font-medium text-[24px] text-white/60 tracking-[-0.72px]">
+          <div className="flex flex-col gap-[10px] md:gap-[18px] items-start text-left md:items-end md:text-right flex-1 min-w-0 md:pl-4">
+            <p className="font-['Inter_Display',sans-serif] font-medium text-[16px] md:text-[24px] text-white/60 tracking-[-0.72px]">
               TEAM
             </p>
-            <p className="font-['Inter_Display',sans-serif] text-[35px] text-[#fffcf3] tracking-[-1.2px] break-words whitespace-normal leading-[1.1]">
+            <p className="font-['Inter_Display',sans-serif] text-[26px] md:text-[35px] text-[#fffcf3] tracking-[-1.2px] break-words whitespace-normal leading-[1.1]">
               {project.team}
             </p>
           </div>
         </div>
 
         {/* ── Overview / Challenge / Reflection ── */}
+        {/* Tap-to-switch tabs for phones/tablets (side navs are hover-driven and hidden below lg) */}
+        <div className="flex lg:hidden justify-center gap-2 mb-8 flex-wrap">
+          {tabs.map(({ key, label }) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => handleHoverIn(key)}
+              className={`font-['Inter_Display',sans-serif] font-medium text-[15px] tracking-[-0.4px] px-4 py-2 rounded-full border transition-colors ${
+                displayTab === key ? "bg-[#fffcf3] text-black border-[#fffcf3]" : "text-[#fffcf3]/60 border-white/20"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <div className="flex items-start justify-between w-full gap-8 pb-24">
 
           {/* Left Nav — ellipse measured from real DOM */}
@@ -1376,7 +1391,7 @@ function ProjectContent({ slug }: { slug: string }) {
           </div>
 
           {/* Center Paragraph - Grid ensures height matches the longest text natively avoiding layout shift */}
-          <div className="flex-1 max-w-[800px] mx-auto text-[#fffcf3] font-['Inter_Display',sans-serif] text-[28px] leading-[1.2] tracking-[-0.85px] text-center shrink-0 grid items-start">
+          <div className="flex-1 max-w-[800px] mx-auto text-[#fffcf3] font-['Inter_Display',sans-serif] text-[20px] sm:text-[24px] lg:text-[28px] leading-[1.25] lg:leading-[1.2] tracking-[-0.6px] lg:tracking-[-0.85px] text-center shrink lg:shrink-0 min-w-0 grid items-start">
             
             {/* Invisible boundaries forcing the component to accommodate all paragraphs natively */}
             {tabs.map((tab) => (

@@ -5,6 +5,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { TechMarquee } from "./TechMarquee";
 import { projectsData as projects } from "../data/projectsData";
+import { useLayoutMode } from "../hooks/useLayoutMode";
 gsap.registerPlugin(ScrollTrigger);
 
 /**
@@ -19,6 +20,9 @@ gsap.registerPlugin(ScrollTrigger);
  */
 export function Projects() {
   const navigate = useNavigate();
+  /** Touch/compact screens have no hover, so the cursor-following preview is disabled there. */
+  const { compact, touch } = useLayoutMode();
+  const noHover = compact || touch;
 
 
 
@@ -83,6 +87,7 @@ export function Projects() {
   // Update cursor position on window mousemove so scroll listener always has fresh coords
   // Also drive mouseX/mouseY so the popup tracks the cursor even during scroll
   useEffect(() => {
+    if (noHover) return;
     const track = (e: MouseEvent) => {
       lastClientPos.current = { x: e.clientX, y: e.clientY };
       // Keep popup position in sync with the cursor at all times
@@ -94,11 +99,12 @@ export function Projects() {
     };
     window.addEventListener('mousemove', track, { passive: true });
     return () => window.removeEventListener('mousemove', track);
-  }, [mouseX, mouseY]);
+  }, [mouseX, mouseY, noHover]);
 
   // When the page scrolls, re-check which project row is under the stationary cursor
   // Also update popup position since the container moves relative to viewport on scroll
   useEffect(() => {
+    if (noHover) return;
     const onScroll = () => {
       const { x, y } = lastClientPos.current;
       if (x < 0) return; // cursor never entered viewport yet
@@ -127,7 +133,47 @@ export function Projects() {
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
-  }, [mouseX, mouseY]);
+  }, [mouseX, mouseY, noHover]);
+
+  /**
+   * Touch / compact screens: there's no hover, so the browser-mockup preview follows
+   * whichever project row sits in the middle of the viewport while scrolling.
+   */
+  useEffect(() => {
+    if (!noHover) return;
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const section = containerRef.current;
+      if (!section) return;
+      const sRect = section.getBoundingClientRect();
+      const mid = window.innerHeight * 0.5;
+      const rows = Array.from(section.querySelectorAll<HTMLElement>("[data-global-index]"));
+      let best: HTMLElement | null = null;
+      let bestDist = Infinity;
+      rows.forEach((r) => {
+        const rr = r.getBoundingClientRect();
+        const d = Math.abs(rr.top + rr.height / 2 - mid);
+        if (d < bestDist) { bestDist = d; best = r; }
+      });
+      const bestRow = best as HTMLElement | null;
+      if (!bestRow || bestDist > window.innerHeight * 0.22) { setHoveredIndex(null); return; }
+      const rr = bestRow.getBoundingClientRect();
+      const popupW = Math.min(window.innerWidth * 0.46, 300);
+      mouseX.set(sRect.width - popupW / 2 - 14);
+      mouseY.set(rr.top - sRect.top + rr.height / 2);
+      setHoveredIndex(parseInt(bestRow.dataset.globalIndex ?? "-1", 10));
+    };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    onScroll();
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [noHover, mouseX, mouseY]);
 
   // Silently preload all project preview images on mount so hover popup is instant
   useEffect(() => {
@@ -196,7 +242,7 @@ export function Projects() {
   const y = useSpring(mouseY, springConfig);
 
   const handleMouseMove = (e: React.MouseEvent) => {
-    if (!containerRef.current) return;
+    if (!containerRef.current || noHover) return;
     lastClientPos.current = { x: e.clientX, y: e.clientY };
     const rect = containerRef.current.getBoundingClientRect();
     mouseX.set(e.clientX - rect.left);
@@ -206,10 +252,10 @@ export function Projects() {
   return (
     <section id="projects-section"
       ref={containerRef}
-      className="relative w-full bg-[#090909] py-32 px-6 sm:px-12 md:px-24 flex justify-center overflow-hidden min-h-screen"
+      className={`relative w-full bg-[#090909] px-5 sm:px-12 md:px-24 flex justify-center overflow-hidden min-h-screen ${noHover ? "py-24" : "py-32"}`}
       style={{ willChange: "transform" }} // Add hardware accelerate layout safety
       onMouseMove={handleMouseMove}
-      onMouseLeave={() => setHoveredIndex(null)}
+      onMouseLeave={() => { if (!noHover) setHoveredIndex(null); }}
     >
       <style>
         {`
@@ -342,7 +388,7 @@ export function Projects() {
         <motion.div 
           layout
           className="flex flex-col w-full relative min-h-[650px]"
-          onMouseLeave={() => setHoveredIndex(null)}
+          onMouseLeave={() => { if (!noHover) setHoveredIndex(null); }}
         >
           <AnimatePresence>
             {displayedProjects.map((project, i) => {
@@ -369,7 +415,7 @@ export function Projects() {
                 key={project.title}
                 data-global-index={globalIndex}
                 className={`flex flex-col w-full relative overflow-hidden ${project.hasContent ? "group cursor-pointer" : "group cursor-default opacity-40 hover:opacity-100 transition-opacity"}`}
-                onMouseEnter={() => setHoveredIndex(globalIndex)}
+                onMouseEnter={() => { if (!noHover) setHoveredIndex(globalIndex); }}
                 onClick={() => {
                   if (project.hasContent) handleProjectClick(project.title);
                 }}
@@ -388,19 +434,19 @@ export function Projects() {
                 >
                   
                   {/* Title & Tags Container */}
-                  <div className="flex flex-col md:flex-row md:items-center gap-6 md:gap-11 transform transition-transform duration-500 ease-out group-hover:translate-x-4">
+                  <div className={`flex flex-col md:flex-row md:items-center gap-4 md:gap-11 transform transition-transform duration-500 ease-out ${noHover ? "" : "group-hover:translate-x-4"}`}>
                     <h2 className={`font-['Instrument_Serif'] italic text-white transition-all duration-500 ease-out leading-[0.87] tracking-[-1.4px] m-0 ${isExpanded ? "text-[clamp(35px,4vw,55px)]" : "text-[clamp(40px,5vw,70px)]"}`}>
                       {project.title}
                     </h2>
                     
                     {/* Tags */}
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                       {project.tags.map((tag, tagIndex) => (
                         <div 
                           key={tagIndex} 
-                          className="bg-[#fffcf3] rounded-[9px] px-[16px] py-[7px] flex items-center justify-center transition-transform duration-300 group-hover:scale-105"
+                          className="bg-[#fffcf3] rounded-[9px] px-[12px] sm:px-[16px] py-[6px] sm:py-[7px] flex items-center justify-center transition-transform duration-300 group-hover:scale-105"
                         >
-                          <span className="font-['Inter_Display',sans-serif] font-medium text-black leading-[0.87] tracking-[-1.2px] whitespace-nowrap text-[18px]">
+                          <span className="font-['Inter_Display',sans-serif] font-medium text-black leading-[0.87] tracking-[-1.2px] whitespace-nowrap text-[15px] sm:text-[18px]">
                             {tag}
                           </span>
                         </div>
@@ -421,8 +467,8 @@ export function Projects() {
         </motion.div>
       </div>
 
-      {/* Floating Browser Mockup for Hover Effects */}
-      <motion.div
+      {/* Floating Browser Mockup — follows the cursor on desktop, the centred row on touch */}
+      {<motion.div
         style={{
           x,
           y,
@@ -435,19 +481,19 @@ export function Projects() {
           scale: hoveredIndex !== null ? 1 : 0.8,
         }}
         transition={{ duration: 0.3, ease: "easeOut" }}
-        className="absolute top-0 left-0 w-[500px] h-[330px] z-50 pointer-events-none rounded-xl overflow-hidden shadow-2xl flex flex-col border border-white/10"
+        className={`absolute top-0 left-0 z-50 pointer-events-none overflow-hidden shadow-2xl flex flex-col border border-white/10 ${noHover ? "w-[min(46vw,300px)] aspect-[500/330] rounded-lg" : "w-[500px] h-[330px] rounded-xl"}`}
       >
         {/* Browser Chrome Top Bar */}
-        <div className="h-9 w-full bg-[#1a1a1a]/90 backdrop-blur-md flex items-center px-4 relative z-10">
+        <div className={`w-full bg-[#1a1a1a]/90 backdrop-blur-md flex items-center relative z-10 shrink-0 ${noHover ? "h-5 px-2" : "h-9 px-4"}`}>
           {/* Traffic Lights */}
-          <div className="flex items-center gap-[6px]">
-            <div className="w-3 h-3 rounded-full bg-[#ff5f56]" />
-            <div className="w-3 h-3 rounded-full bg-[#ffbd2e]" />
-            <div className="w-3 h-3 rounded-full bg-[#27c93f]" />
+          <div className="flex items-center gap-[4px] md:gap-[6px]">
+            <div className={`${noHover ? "size-1.5" : "size-3"} rounded-full bg-[#ff5f56]`} />
+            <div className={`${noHover ? "size-1.5" : "size-3"} rounded-full bg-[#ffbd2e]`} />
+            <div className={`${noHover ? "size-1.5" : "size-3"} rounded-full bg-[#27c93f]`} />
           </div>
           {/* URL Bar */}
           <div className="flex-1 flex justify-center absolute inset-0 pointer-events-none items-center">
-            <div className="bg-white/5 rounded-md px-16 py-1 flex items-center justify-center">
+            <div className={`bg-white/5 rounded-md flex items-center justify-center ${noHover ? "px-4 py-[1px] [&>span]:text-[7px]" : "px-16 py-1"}`}>
               <span className="text-[11px] text-white/50 font-['Inter_Display',sans-serif] tracking-wide">
                 ragavwithouttheh.work
               </span>
@@ -478,7 +524,7 @@ export function Projects() {
             );
           })}
         </div>
-      </motion.div>
+      </motion.div>}
     </section>
   );
 }

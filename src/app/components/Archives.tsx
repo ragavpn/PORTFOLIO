@@ -2,6 +2,7 @@ import React, { useRef, useState, useEffect, useLayoutEffect, useCallback } from
 import gsap from "gsap";
 import { Draggable } from "gsap/all";
 import "../../styles/archives.css";
+import { useLayoutMode } from "../hooks/useLayoutMode";
 
 import imgRectangle1 from "../../assets/44d8ca679124c7e912ca3d6f45c90cd43b0fbe05.png";
 import imgRectangle2 from "../../assets/b7c375cdb058365a733d1bf277a83c66452cd437.png";
@@ -79,7 +80,17 @@ const ITEM_SIZE = 506; // Massive intrinsic resolution so 60% zoom equals exactl
  * 
  * @returns {JSX.Element} Fluid drag-and-drop boundary layout holding scatter-plotted image assets.
  */
-export function Archives() {
+type ArchivesCanvasProps = {
+  /** Rendered inside the full-screen "Explore canvas" overlay on touch / compact screens. */
+  embedded?: boolean;
+  /** When embedded, tapping an image opens the compact lightbox instead of the split-screen zoom. */
+  onOpenImage?: (index: number) => void;
+  onClose?: () => void;
+};
+
+function ArchivesDesktop({ embedded = false, onOpenImage, onClose }: ArchivesCanvasProps = {}) {
+  /** Small screens start zoomed-out so more than one tile is visible. */
+  const startZoomOut = embedded && typeof window !== "undefined" && window.innerWidth < 900;
   const canvasWrapperRef = useRef<HTMLDivElement>(null);
   const splitLeftRef = useRef<HTMLDivElement>(null);
   const splitRightRef = useRef<HTMLDivElement>(null);
@@ -92,7 +103,7 @@ export function Archives() {
   const controlsContainerRef = useRef<HTMLDivElement>(null);
 
   const [soundEnabled, setSoundEnabled] = useState(false);
-  const [zoomMode, setZoomMode] = useState("NORMAL"); // User preference
+  const [zoomMode, setZoomMode] = useState(startZoomOut ? "ZOOM_OUT" : "NORMAL"); // User preference
   const [activeImageIndex, setActiveImageIndex] = useState<number | null>(null);
   const [isZoomClosing, setIsZoomClosing] = useState(false);
   
@@ -235,8 +246,8 @@ export function Archives() {
   // Dedicated core Initializer to completely decouple GSAP from React State Renders
   useLayoutEffect(() => {
     if (!canvasWrapperRef.current) return;
-    const initialZoom = 0.6; // "NORMAL" state
-    const initialGap = 32;
+    const initialZoom = startZoomOut ? 0.3 : 0.6; // "NORMAL" state (or ZOOM_OUT on small embedded screens)
+    const initialGap = startZoomOut ? 64 : 32;
 
     const initW = COLS * (ITEM_SIZE + initialGap) - initialGap;
     const initH = ROWS * (ITEM_SIZE + initialGap) - initialGap;
@@ -267,10 +278,11 @@ export function Archives() {
       transformOrigin: "0 0" 
     });
 
+    if (percentageRef.current) percentageRef.current.textContent = `${Math.round(initialZoom * 100)}%`;
     gsap.set(controlsContainerRef.current, { 
       left: "50%", 
       xPercent: -50, 
-      scale: 1.2,
+      scale: embedded ? Math.min(1.2, (vw - 24) / 600) : 1.2,
       transformOrigin: "bottom center"
     });
 
@@ -553,6 +565,7 @@ export function Archives() {
   };
 
   const enterZoomMode = (index: number) => {
+    if (onOpenImage) { audioSystem.current.play("open"); onOpenImage(index); return; }
     if (activeImageIndex !== null || !sectionRef.current || !splitLeftRef.current) return;
     audioSystem.current.play("open");
     setActiveImageIndex(index);
@@ -660,7 +673,17 @@ export function Archives() {
 
 
   return (
-    <section ref={sectionRef} id="archives-section" className="relative w-full h-screen bg-[#090909] overflow-hidden flex items-center justify-center select-none">
+    <section ref={sectionRef} id={embedded ? undefined : "archives-section"} className={`relative w-full bg-[#090909] overflow-hidden flex items-center justify-center select-none ${embedded ? "h-full" : "h-screen"}`} style={embedded ? { touchAction: "none" } : undefined}>
+      {embedded && (
+        <button
+          type="button"
+          aria-label="Close canvas"
+          onClick={onClose}
+          className="absolute top-4 right-4 sm:top-6 sm:right-6 z-[9999] size-11 rounded-full bg-white/10 backdrop-blur-md text-white text-[18px] flex items-center justify-center"
+        >
+          ✕
+        </button>
+      )}
       
       {/* Background Vignette */}
       <div className="absolute inset-0 pointer-events-none z-10 bg-gradient-to-b from-[#000000b3] to-transparent h-[400px]" />
@@ -716,7 +739,7 @@ export function Archives() {
 
       {/* Title Overlays / Headers */}
       <div className="-translate-x-1/2 absolute bg-[#090909bf] blur-[56.4px] h-[347px] left-1/2 top-[-98px] w-[2341px] pointer-events-none z-[9990]" />
-      <p className="absolute font-['Inter_Display',sans-serif] font-semibold leading-[normal] left-1/2 -translate-x-1/2 not-italic text-[75px] text-shadow-[0px_4px_4px_rgba(0,0,0,0.25)] text-white top-[33px] tracking-[-4.5px] whitespace-nowrap z-[9995] pointer-events-none">
+      <p className="absolute font-['Inter_Display',sans-serif] font-semibold leading-[normal] left-1/2 -translate-x-1/2 not-italic text-[clamp(34px,9vw,75px)] text-shadow-[0px_4px_4px_rgba(0,0,0,0.25)] text-white top-[33px] tracking-[-4.5px] whitespace-nowrap z-[9995] pointer-events-none">
         THE ARCHIVES
       </p>
 
@@ -769,6 +792,213 @@ export function Archives() {
         </button>
 
       </div>
+    </section>
+  );
+}
+
+
+/**
+ * Archives entry point — desktop keeps the GSAP draggable canvas; phones, portrait
+ * tablets and touch devices get a swipeable rail (a full-screen drag canvas would
+ * trap the page scroll on touch screens).
+ */
+export function Archives() {
+  const { compact } = useLayoutMode();
+  return compact ? <ArchivesCompact /> : <ArchivesDesktop />;
+}
+
+function ArchivesCompact() {
+  const railRef = useRef<HTMLDivElement>(null);
+  const [current, setCurrent] = useState(0);
+  const [open, setOpen] = useState<number | null>(null);
+  const [canvasOpen, setCanvasOpen] = useState(false);
+
+  // Track which card is centred in the rail for the counter
+  const handleRailScroll = useCallback(() => {
+    const rail = railRef.current;
+    if (!rail) return;
+    const cards = Array.from(rail.children) as HTMLElement[];
+    const mid = rail.scrollLeft + rail.clientWidth / 2;
+    let best = 0;
+    let bestDist = Infinity;
+    cards.forEach((c, i) => {
+      const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid);
+      if (d < bestDist) { bestDist = d; best = i; }
+    });
+    setCurrent(best);
+  }, []);
+
+  const scrollToCard = (i: number) => {
+    const rail = railRef.current;
+    const card = rail?.children[i] as HTMLElement | undefined;
+    if (!rail || !card) return;
+    rail.scrollTo({ left: card.offsetLeft - (rail.clientWidth - card.offsetWidth) / 2, behavior: "smooth" });
+  };
+
+  // Lock page scroll while the lightbox or the full-screen canvas is open
+  const locked = open !== null || canvasOpen;
+  useEffect(() => {
+    if (!locked) return;
+    const lenis = (window as any).lenis;
+    lenis?.stop();
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { if (open !== null) setOpen(null); else setCanvasOpen(false); }
+      if (e.key === "ArrowRight") setOpen((o) => (o === null ? o : (o + 1) % IMAGES.length));
+      if (e.key === "ArrowLeft") setOpen((o) => (o === null ? o : (o - 1 + IMAGES.length) % IMAGES.length));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      lenis?.start();
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [locked, open]);
+
+  // Swipe left/right inside the lightbox
+  const touchStartX = useRef<number | null>(null);
+  const onLightboxTouchStart = (e: React.TouchEvent) => { touchStartX.current = e.touches[0].clientX; };
+  const onLightboxTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current === null || open === null) return;
+    const dx = e.changedTouches[0].clientX - touchStartX.current;
+    touchStartX.current = null;
+    if (Math.abs(dx) < 50) return;
+    setOpen((o) => (o === null ? o : (o + (dx < 0 ? 1 : -1) + IMAGES.length) % IMAGES.length));
+  };
+
+  const pad = (n: number) => String(n).padStart(2, "0");
+
+  return (
+    <section id="archives-section" className="relative w-full bg-[#090909] text-white pt-24 pb-16 sm:pt-28 sm:pb-20 overflow-hidden select-none">
+      <div className="px-5 sm:px-10 flex items-end justify-between gap-4 mb-8 sm:mb-10">
+        <h2 className="font-['Inter_Display',sans-serif] font-semibold leading-[0.85] tracking-[-0.06em] text-[clamp(46px,12.5vw,110px)] m-0">
+          THE<br />ARCHIVES
+        </h2>
+        <div className="font-['JetBrains_Mono',monospace] text-[13px] sm:text-[15px] tracking-[-0.5px] text-white/60 pb-1 tabular-nums shrink-0">
+          {pad(current + 1)} / {pad(IMAGES.length)}
+        </div>
+      </div>
+
+      <div
+        ref={railRef}
+        onScroll={handleRailScroll}
+        className="flex gap-4 sm:gap-6 overflow-x-auto snap-x snap-mandatory px-5 sm:px-10 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        style={{ WebkitOverflowScrolling: "touch" }}
+      >
+        {IMAGES.map((src, i) => (
+          <button
+            key={i}
+            type="button"
+            onClick={() => setOpen(i)}
+            className="snap-center shrink-0 w-[74vw] sm:w-[46vw] lg:w-[34vw] max-w-[460px] text-left group"
+          >
+            <div className="relative aspect-square w-full overflow-hidden rounded-[6px] bg-white/5">
+              <img
+                src={src}
+                alt={METADATA[i]?.title ?? `Archive Item ${i + 1}`}
+                loading="lazy"
+                decoding="async"
+                className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-active:scale-[1.03]"
+              />
+            </div>
+            <div className="flex items-baseline gap-3 mt-4">
+              <span className="font-['JetBrains_Mono',monospace] text-[12px] text-white/40 tabular-nums">{pad(i + 1)}</span>
+              <h3 className="font-['Inter_Display',sans-serif] font-medium text-[20px] sm:text-[24px] leading-[1] tracking-[-0.04em] m-0">
+                {METADATA[i]?.title}
+              </h3>
+            </div>
+            <p className="font-['Inter_Display',sans-serif] text-[14px] sm:text-[15px] leading-[1.3] text-white/55 mt-2 pr-2">
+              {METADATA[i]?.desc}
+            </p>
+          </button>
+        ))}
+      </div>
+
+      <div className="px-5 sm:px-10 mt-8 flex items-center gap-3">
+        <button
+          type="button"
+          aria-label="Previous"
+          onClick={() => scrollToCard(Math.max(0, current - 1))}
+          className="size-11 rounded-full border border-white/20 flex items-center justify-center active:bg-white/10"
+        >
+          <svg viewBox="0 0 16 16" className="size-4 rotate-180" fill="none"><path d="M7.89873 16L6.35949 14.48L11.8278 9.08H0V6.92H11.8278L6.35949 1.52L7.89873 0L16 8L7.89873 16Z" fill="white" /></svg>
+        </button>
+        <button
+          type="button"
+          aria-label="Next"
+          onClick={() => scrollToCard(Math.min(IMAGES.length - 1, current + 1))}
+          className="size-11 rounded-full border border-white/20 flex items-center justify-center active:bg-white/10"
+        >
+          <svg viewBox="0 0 16 16" className="size-4" fill="none"><path d="M7.89873 16L6.35949 14.48L11.8278 9.08H0V6.92H11.8278L6.35949 1.52L7.89873 0L16 8L7.89873 16Z" fill="white" /></svg>
+        </button>
+        <button
+          type="button"
+          onClick={() => setCanvasOpen(true)}
+          className="h-11 px-5 rounded-full bg-[#fffcf3] text-black font-['Inter_Display',sans-serif] font-medium text-[14px] tracking-[-0.4px] flex items-center gap-2 shrink-0 active:scale-95 transition-transform"
+        >
+          Explore canvas
+          <svg viewBox="0 0 16 16" className="size-3" fill="none"><path d="M7.89873 16L6.35949 14.48L11.8278 9.08H0V6.92H11.8278L6.35949 1.52L7.89873 0L16 8L7.89873 16Z" fill="black" /></svg>
+        </button>
+        <div className="flex-1 h-px bg-white/15 ml-2 relative overflow-hidden">
+          <div
+            className="absolute inset-y-0 left-0 bg-white transition-[width] duration-300"
+            style={{ width: `${((current + 1) / IMAGES.length) * 100}%` }}
+          />
+        </div>
+      </div>
+
+      {/* Full-screen draggable canvas — the desktop experience (drag, zoom levels, sound) */}
+      {canvasOpen && (
+        <div className="fixed inset-0 z-[150000] bg-[#090909]" role="dialog" aria-modal="true">
+          <ArchivesDesktop embedded onOpenImage={(i) => setOpen(i)} onClose={() => setCanvasOpen(false)} />
+        </div>
+      )}
+
+      {/* Lightbox */}
+      {open !== null && (
+        <div
+          className="fixed inset-0 z-[200000] bg-[#090909]/[0.97] flex flex-col"
+          onTouchStart={onLightboxTouchStart}
+          onTouchEnd={onLightboxTouchEnd}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="flex items-center justify-between px-5 sm:px-10 pt-5 sm:pt-8">
+            <span className="font-['JetBrains_Mono',monospace] text-[13px] text-white/60 tabular-nums">
+              {pad(open + 1)} / {pad(IMAGES.length)}
+            </span>
+            <button
+              type="button"
+              aria-label="Close"
+              onClick={() => setOpen(null)}
+              className="size-11 rounded-full bg-white/10 flex items-center justify-center text-white text-[20px] leading-none"
+            >
+              ✕
+            </button>
+          </div>
+          <div className="flex-1 min-h-0 flex items-center justify-center px-5 sm:px-10 py-4" onClick={() => setOpen(null)}>
+            <img
+              src={IMAGES[open]}
+              alt={METADATA[open]?.title}
+              className="max-w-full max-h-full object-contain rounded-[4px]"
+              onClick={(e) => e.stopPropagation()}
+            />
+          </div>
+          <div className="px-5 sm:px-10 pb-8 sm:pb-10 text-white">
+            <h3 className="font-['Inter_Display',sans-serif] font-medium text-[26px] sm:text-[34px] leading-[1] tracking-[-0.04em] m-0">
+              {METADATA[open]?.title}
+            </h3>
+            <p className="font-['Inter_Display',sans-serif] text-[15px] leading-[1.35] text-white/60 mt-2 max-w-[560px]">
+              {METADATA[open]?.desc}
+            </p>
+            <div className="flex gap-3 mt-5">
+              <button type="button" onClick={() => setOpen((open - 1 + IMAGES.length) % IMAGES.length)} className="h-11 px-5 rounded-full border border-white/20 text-[14px] active:bg-white/10">Prev</button>
+              <button type="button" onClick={() => setOpen((open + 1) % IMAGES.length)} className="h-11 px-5 rounded-full border border-white/20 text-[14px] active:bg-white/10">Next</button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

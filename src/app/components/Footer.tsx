@@ -4,6 +4,7 @@ import imgLinkedin from "../../assets/LINKEDIN.png";
 import imgInstagram from "../../assets/INSTA.png";
 import imgBehance from "../../assets/behnace.png";
 import imgWordmark from "../../assets/Vector.png";
+import { useLayoutMode } from "../hooks/useLayoutMode";
 
 /**
  * Global Page Footer Component.
@@ -20,14 +21,16 @@ export function Footer() {
   const [emailHovered, setEmailHovered] = useState(false);
   const [scale, setScale] = useState(1);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const { compact } = useLayoutMode();
 
   /** Compute scale to fill the mobile viewport width, matching the Figma 1298px card width. */
   useEffect(() => {
     const DESIGN_W = 1298;
     const PADDING = 32; // 16px each side
+    const MAX_W = 960; // keep the card from ballooning on landscape tablets
 
     const handleResize = () => {
-      const available = window.innerWidth - PADDING;
+      const available = Math.min(window.innerWidth - PADDING, MAX_W);
       setScale(available / DESIGN_W);
     };
 
@@ -45,11 +48,11 @@ export function Footer() {
       {/* ── Mobile-only contact card (hidden on md+) ── */}
       <div
         ref={wrapperRef}
-        className="block md:hidden mx-auto"
+        className={compact ? "block mx-auto" : "hidden"}
         style={{
           width: CARD_W * scale,
           height: CARD_H * scale,
-          margin: "16px auto 32px",
+          margin: compact ? "16px auto 32px" : 0,
         }}
       >
         {/* 

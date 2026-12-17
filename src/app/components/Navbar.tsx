@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import svgPaths8tskrlw096 from "../../imports/svg-8tskrlw096";
 import svgPathsuxavwq7xjp from "../../imports/svg-uxavwq7xjp";
+import { useLayoutMode } from "../hooks/useLayoutMode";
 
 const MENU_EASE: [number, number, number, number] = [0.76, 0, 0.24, 1];
 /**
@@ -19,6 +20,7 @@ export function Navbar() {
   const [isClosing, setIsClosing] = useState(false);
   const [isTeleporting, setIsTeleporting] = useState(false);
   const [navRevealed, setNavRevealed] = useState(false);
+  const { compact } = useLayoutMode();
 
   /**
    * Listen to discrete initialization signals broadcasted by Hero/Loading sequences
@@ -172,7 +174,7 @@ export function Navbar() {
         )}
       </AnimatePresence>
       {/* Persistent navbar bar */}
-      <div className="fixed top-0 left-0 w-full z-[100000] flex justify-center md:justify-between items-center px-10 py-8 pointer-events-none mix-blend-difference text-[#fffcf3]">
+      <div className="fixed top-0 left-0 w-full z-[100000] flex justify-between items-center px-5 py-5 sm:px-8 sm:py-6 md:px-10 md:py-8 pointer-events-none mix-blend-difference text-[#fffcf3]">
         <div 
           className="cursor-pointer pointer-events-auto"
           style={{ 
@@ -180,7 +182,7 @@ export function Navbar() {
             transform: navRevealed ? "translateY(0px)" : "translateY(-20px)",
             transition: "opacity 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) 0.6s, transform 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) 0.6s",
             fontFamily: `"SG Grotesk DEMO", sans-serif`,
-            fontSize: "clamp(16px, 3vw, 25px)",
+            fontSize: "clamp(18px, 3vw, 25px)",
             fontStyle: "normal",
             fontWeight: "300",
             lineHeight: "normal",
@@ -193,7 +195,7 @@ export function Navbar() {
         </div>
         <button
           onClick={isOpen ? closeMenu : openMenu}
-          className="hidden md:flex cursor-pointer h-[16px] w-[55px] relative pointer-events-auto flex-col justify-between"
+          className="flex cursor-pointer h-[14px] w-[40px] md:h-[16px] md:w-[55px] relative pointer-events-auto flex-col justify-between before:content-[''] before:absolute before:-inset-4"
           aria-label="Toggle menu"
           style={{
             opacity: navRevealed ? 1 : 0,
@@ -205,7 +207,7 @@ export function Navbar() {
           <span 
             className="w-full h-[2px] bg-current origin-center" 
             style={{ 
-              transform: isOpen ? "translateY(7px)" : "translateY(0px)",
+              transform: isOpen ? `translateY(${compact ? 6 : 7}px)` : "translateY(0px)",
               transition: "transform 0.4s cubic-bezier(0.68, -0.55, 0.26, 1.55)" 
             }} 
           />
@@ -213,7 +215,7 @@ export function Navbar() {
           <span 
             className="w-full h-[2px] bg-current origin-center" 
             style={{ 
-               transform: isOpen ? "translateY(-7px)" : "translateY(0px)",
+               transform: isOpen ? `translateY(${compact ? -6 : -7}px)` : "translateY(0px)",
                transition: "transform 0.4s cubic-bezier(0.68, -0.55, 0.26, 1.55)" 
             }} 
           />
@@ -224,7 +226,7 @@ export function Navbar() {
         {isOpen && (
           <>
             {/* Left-half dim + blur + grain — fades IN after panel lands, fades OUT first on close */}
-            <motion.div
+            {!compact && (<motion.div
               key="overlay"
               className="fixed top-0 left-0 bottom-0 z-[99998] pointer-events-auto"
               data-cursor="dot-only"
@@ -246,10 +248,10 @@ export function Navbar() {
                   backgroundSize: "180px 180px",
                 }}
               />
-            </motion.div>
+            </motion.div>)}
 
             {/* ↙ Arrow button — sits at bottom-left of the LEFT half, outside the menu panel */}
-            <motion.button
+            {!compact && (<motion.button
               key="arrow-btn"
               onClick={closeMenu}
               aria-label="Close"
@@ -278,30 +280,30 @@ export function Navbar() {
                   </div>
                 </div>
               </div>
-            </motion.button>
+            </motion.button>)}
 
             {/* Right-half menu panel */}
             <motion.div
               key="menu"
-              className="fixed top-0 right-0 z-[99998] bg-[#fffcf3] flex flex-col w-full md:w-[50vw] h-screen"
+              className={`fixed top-0 right-0 z-[99998] bg-[#fffcf3] flex flex-col h-[100dvh] ${compact ? "w-full" : "w-[50vw]"}`}
               data-cursor="dot-only"
               initial={{ y: "-100%" }}
               animate={{ y: isClosing ? "-100%" : "0%" }}
               transition={{ delay: isClosing ? 0.5 : 0, duration: 1.2, ease: MENU_EASE }}
             >
               {/* Top: "Menu" title left */}
-              <div className="flex items-start justify-between px-[44px] pt-[33px]">
-                <p className="font-['Inter_Display',sans-serif] font-normal leading-[0.87] text-[50px] text-black tracking-[-3px]">
+              <div className={`flex items-start justify-between ${compact ? "px-5 sm:px-8 pt-[72px] sm:pt-[88px]" : "px-[44px] pt-[33px]"}`}>
+                <p className={`font-['Inter_Display',sans-serif] font-normal leading-[0.87] text-black tracking-[-3px] ${compact ? "text-[44px]" : "text-[50px]"}`}>
                   Menu
                 </p>
               </div>
 
               {/* Body: two-column layout matching Figma */}
               {/* Left col: "(Links)" label at ~49px, links list at ~41.8% from panel left */}
-              <div className="flex-1 w-full relative pt-[82px] overflow-y-auto">
+              <div className={`flex-1 w-full relative overflow-y-auto ${compact ? "pt-8" : "pt-[82px]"}`} data-lenis-prevent="true">
 
                 {/* Left sidebar label */}
-                <div className="flex items-start gap-[4px] absolute left-[49px] top-[100px]">
+                <div className={`flex items-start gap-[4px] ${compact ? "px-5 sm:px-8 mb-2" : "absolute left-[49px] top-[100px]"}`}>
                   <p className="font-['Inter_Display',sans-serif] font-light opacity-50 text-[25px] tracking-[-1.5px] leading-[0.87]">
                     (Links)
                   </p>
@@ -311,7 +313,7 @@ export function Navbar() {
                 </div>
 
                 {/* Links column — Uses normal document flow natively forcing scrolling logic instead of strict overlapping boundaries */}
-                <div className="w-full pl-[41%] pr-[44px] flex flex-col pb-8">
+                <div className={`w-full flex flex-col pb-8 ${compact ? "px-5 sm:px-8" : "pl-[41%] pr-[44px]"}`}>
                   {menuLinks.map((link, idx) => (
                     <motion.div
                       key={link.num}
@@ -323,7 +325,7 @@ export function Navbar() {
                     >
                       <div className="flex items-center justify-between w-full py-[18px]">
                         {/* Number + label side by side */}
-                        <div className="flex items-center gap-[48px]">
+                        <div className={`flex items-center ${compact ? "gap-6" : "gap-[48px]"}`}>
                           <p className="font-['Inter_Display',sans-serif] font-normal opacity-50 text-[30px] text-black tracking-[-1.8px] group-hover:opacity-100 transition-opacity duration-200 w-[72px] shrink-0">
                             {link.num}
                           </p>
@@ -353,7 +355,7 @@ export function Navbar() {
               </div>
 
                 {/* Bottom bar — (Social Media) label left, social links in middle column, ©2026 right */}
-              <div className="px-[49px] pb-[30px] pt-[20px] flex items-end justify-between relative shrink-0">
+              <div className={compact ? "px-5 sm:px-8 pb-8 pt-5 flex flex-col gap-4 relative shrink-0" : "px-[49px] pb-[30px] pt-[20px] flex items-end justify-between relative shrink-0"}>
 
                 {/* (Social Media) label — left column */}
                 <p className="font-['Inter_Display',sans-serif] font-light leading-[0.87] opacity-50 text-[25px] text-black tracking-[-1.5px] whitespace-nowrap">
@@ -362,8 +364,8 @@ export function Navbar() {
 
                 {/* Social links — positioned at same 41% column as links list */}
                 <div
-                  className="absolute flex flex-col gap-[7px] font-['Inter_Display',sans-serif] text-[16px] text-black tracking-[-0.96px] leading-[0.87]"
-                  style={{ left: "41%", bottom: "30px" }}
+                  className={`flex flex-col font-['Inter_Display',sans-serif] text-[16px] text-black tracking-[-0.96px] leading-[0.87] ${compact ? "gap-3" : "absolute gap-[7px]"}`}
+                  style={compact ? undefined : { left: "41%", bottom: "30px" }}
                 >
                   <a href="https://www.instagram.com/ragavwithouttheh" target="_blank" rel="noopener noreferrer" className="cursor-pointer hover:opacity-60 transition-opacity">Instagram — Personal</a>
                   <a href="https://www.instagram.com/rgxv.ui" target="_blank" rel="noopener noreferrer" className="cursor-pointer hover:opacity-60 transition-opacity">Instagram — Art</a>
@@ -371,7 +373,7 @@ export function Navbar() {
                 </div>
 
                 {/* ©2026 — right */}
-                <div className="flex items-center gap-1 opacity-50">
+                <div className={`flex items-center gap-1 opacity-50 ${compact ? "absolute right-5 sm:right-8 bottom-8" : ""}`}>
                   <span className="font-['Inter_Display',sans-serif] font-light text-[18.667px] leading-[0.87] tracking-[-1.12px]">©</span>
                   <span className="font-['Inter_Display',sans-serif] font-light text-[25px] leading-[0.87] tracking-[-1.5px]">2026</span>
                 </div>

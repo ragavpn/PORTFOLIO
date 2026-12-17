@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import Matter from "matter-js";
+import { useLayoutMode } from "../hooks/useLayoutMode";
 
 const tags = [
   { text: "Prototyping" },
@@ -25,6 +26,7 @@ const tags = [
 export function About() {
   const containerRef = useRef<HTMLElement>(null);
   const tagRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const { compact } = useLayoutMode();
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -116,6 +118,44 @@ export function About() {
         }
       });
       Composite.add(engine.world, mouseConstraint);
+
+      /**
+       * Touch screens: Matter's Mouse calls preventDefault() on every touchmove inside
+       * the whole section, which traps the page scroll on phones/tablets. Re-route its
+       * touch listeners so a drag/throw only engages when the finger lands ON a tag —
+       * swipes anywhere else scroll the page normally.
+       */
+      const m = mouse as any;
+      mouse.element.removeEventListener("touchmove", m.mousemove);
+      mouse.element.removeEventListener("touchstart", m.mousedown);
+      mouse.element.removeEventListener("touchend", m.mouseup);
+      let touchDragging = false;
+      const isOnTag = (target: EventTarget | null) =>
+        tagRefs.current.some((ref) => ref && target instanceof Node && ref.contains(target));
+      const onTouchStart = (e: TouchEvent) => {
+        if (!isOnTag(e.target)) return;
+        touchDragging = true;
+        m.mousedown(e);
+      };
+      const onTouchMove = (e: TouchEvent) => {
+        if (!touchDragging) return;
+        m.mousemove(e); // Matter preventDefaults here, so the page holds still while throwing
+      };
+      const onTouchEnd = (e: TouchEvent) => {
+        if (!touchDragging) return;
+        touchDragging = false;
+        m.mouseup(e);
+      };
+      container.addEventListener("touchstart", onTouchStart, { passive: false });
+      container.addEventListener("touchmove", onTouchMove, { passive: false });
+      container.addEventListener("touchend", onTouchEnd, { passive: false });
+      container.addEventListener("touchcancel", onTouchEnd, { passive: false });
+      const tapHandlers: Array<[HTMLElement, string, (e: TouchEvent) => void]> = [
+        [container, "touchstart", onTouchStart],
+        [container, "touchmove", onTouchMove],
+        [container, "touchend", onTouchEnd],
+        [container, "touchcancel", onTouchEnd],
+      ];
 
       // Prevent holding: instantly drop objects when clicked, but give them a fun "pop" push!
       Matter.Events.on(mouseConstraint, 'mousedown', (event: any) => {
@@ -253,6 +293,7 @@ export function About() {
         window.removeEventListener('pointermove', handleGlobalPointerMove);
         window.removeEventListener('pointerup', handleGlobalPointerUp);
         window.removeEventListener('pointercancel', handleGlobalPointerUp);
+        tapHandlers.forEach(([el, type, fn]) => el.removeEventListener(type, fn as EventListener));
         resizeObserver.disconnect();
       };
 
@@ -268,7 +309,7 @@ export function About() {
       Engine.clear(engine);
       if (mouse) Mouse.clearSourceEvents(mouse);
     };
-  }, []);
+  }, [compact]);
 
   // ── Per-character sweep opacity driven by scroll ──────────────────────────
   const textRef = useRef<HTMLParagraphElement>(null);
@@ -337,28 +378,32 @@ export function About() {
     ));
   };
 
+  const hand = compact
+    ? "font-['Just_Another_Hand'] text-[clamp(36px,8.4vw,68px)]"
+    : "font-['Just_Another_Hand'] text-[clamp(32px,5vw,70px)]";
+
   return (
     <section
       id="about-section"
       ref={containerRef}
-      className="min-h-screen relative w-full flex flex-col items-center justify-center py-25"
+      className={`relative w-full flex flex-col items-center ${compact ? "min-h-[100svh] justify-start pt-[22svh] pb-10" : "min-h-screen justify-center py-25"}`}
     >
-      <div className="flex flex-col items-center z-10 w-full text-center relative pointer-events-none -translate-y-[50px]">
+      <div className={`flex flex-col items-center z-10 w-full text-center relative pointer-events-none ${compact ? "" : "-translate-y-[50px]"}`}>
         <div className="w-full px-6 sm:px-12 md:px-24">
           <p
             ref={textRef}
-            className="font-medium text-[#090909] text-[clamp(20px,3.5vw,52px)] leading-[0.9] tracking-[-1.22px] w-full mx-auto"
+            className={`font-medium text-[#090909] leading-[0.9] tracking-[-1.22px] w-full mx-auto ${compact ? "text-[clamp(24px,5.6vw,46px)] max-w-[760px]" : "text-[clamp(20px,3.5vw,52px)]"}`}
           >
             {animText("A full-time ")}
-            {animText("Software Engineer ", "font-['Just_Another_Hand'] text-[clamp(32px,5vw,70px)]")}
+            {animText("Software Engineer ", hand)}
             {animText("and part-time ")}
-            {animText("Machine Learning Enthusiast", "font-['Just_Another_Hand'] text-[clamp(32px,5vw,70px)]")}
+            {animText("Machine Learning Enthusiast", hand)}
             {animText(" and ")}
-            {animText("UI UX Designer", "font-['Just_Another_Hand'] text-[clamp(32px,5vw,70px)]")}
+            {animText("UI UX Designer", hand)}
             {animText(", alongside being a passionate ")}
-            {animText("Artist", "font-['Just_Another_Hand'] text-[clamp(32px,5vw,70px)]")}
+            {animText("Artist", hand)}
             {animText(" and a ")}
-            {animText("Music Lover", "font-['Just_Another_Hand'] text-[clamp(32px,5vw,70px)]")}
+            {animText("Music Lover", hand)}
             {animText(", with a myriad of interests that just might be perfect conversation starters.")}
           </p>
         </div>
@@ -370,13 +415,13 @@ export function About() {
             key={i}
             ref={(el) => { tagRefs.current[i] = el; }}
             data-cursor="drag"
-            className="absolute top-0 left-0 bg-[#1735f4] flex items-center justify-center px-[46.7px] py-[8.4px] rounded-[49.8px] shadow-lg cursor-pointer hover:bg-[#152edb] transition-colors pointer-events-auto select-none"
+            className={`absolute top-0 left-0 bg-[#1735f4] flex items-center justify-center rounded-[49.8px] shadow-lg cursor-pointer hover:bg-[#152edb] transition-colors pointer-events-auto select-none ${compact ? "px-[clamp(18px,4.6vw,40px)] py-[clamp(3px,0.8vw,7px)]" : "px-[46.7px] py-[8.4px]"}`}
             style={{ 
               willChange: "transform",
-              touchAction: "none" // Ensures dragging works on all devices without triggering scroll
+              touchAction: "none" // Finger on a tag = drag/throw it; the rest of the section scrolls normally
             }}
           >
-            <p className="font-['Instrument_Serif'] text-[#FFFCF3] text-[48.8px] font-normal not-italic leading-normal tracking-[-2.44px] whitespace-nowrap p-0">
+            <p className={`font-['Instrument_Serif'] text-[#FFFCF3] font-normal not-italic leading-normal whitespace-nowrap p-0 ${compact ? "text-[clamp(22px,5.4vw,42px)] tracking-[-1px]" : "text-[48.8px] tracking-[-2.44px]"}`}>
               {tag.text}
             </p>
           </div>

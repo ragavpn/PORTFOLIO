@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useRef, useState, useEffect } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useLayoutMode } from "../hooks/useLayoutMode";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -120,6 +121,16 @@ function VideoPolaroid({ src, isActive }: { src: string; isActive: boolean }) {
  * @returns {JSX.Element} The physical layout engine binding the sticky `travel-section`.
  */
 export function Travel() {
+  const { compact } = useLayoutMode();
+  // Remount on layout switch so the ScrollTrigger pin is rebuilt against the new DOM
+  return <TravelInner key={compact ? "compact" : "desktop"} compact={compact} />;
+}
+
+/** Native size of one polaroid card (Figma). */
+const CARD_W = 849.72;
+const CARD_H = 529.41;
+
+function TravelInner({ compact }: { compact: boolean }) {
   const containerRef  = useRef<HTMLDivElement>(null);
   const triggerRef    = useRef<HTMLDivElement>(null);
   const polaroidRefs  = useRef<(HTMLDivElement | null)[]>([]);
@@ -139,6 +150,12 @@ export function Travel() {
   // ── Scale to viewport ─────────────────────────────────────────────────────
   useEffect(() => {
     const updateScale = () => {
+      if (compact) {
+        // Compact: size the polaroid stack itself to the viewport
+        const w = Math.min(window.innerWidth * 0.88, 680, window.innerHeight * 0.4 * (CARD_W / CARD_H));
+        setScale(w / CARD_W);
+        return;
+      }
       const s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
       setScale(s);
     };
@@ -196,6 +213,14 @@ export function Travel() {
 
   // ── Mouse parallax with cascading inertia ─────────────────────────────────
   useEffect(() => {
+    if (compact) {
+      // No cursor on touch screens — just apply each card's resting offset once
+      polaroids.forEach((p, i) => {
+        const el = polaroidRefs.current[i];
+        if (el) el.style.transform = `translate(${p.xDev}px, 0px)`;
+      });
+      return;
+    }
     const handleMouse = (e: MouseEvent) => {
       mouse.current.x = (e.clientX / window.innerWidth  - 0.5) * 2; // -1 to 1
       mouse.current.y = (e.clientY / window.innerHeight - 0.5) * 2;
@@ -267,6 +292,77 @@ export function Travel() {
         {i < arr.length - 1 && <br />}
       </React.Fragment>
     ));
+
+  const renderCard = (p: ParsedPolaroid, i: number, hiddenOffset: number, step = 8) => {
+    const isDropped = i <= activeIndex;
+    const targetY = i === 0 ? 0 : (isDropped ? i * step : hiddenOffset);
+    const targetScale = isDropped ? 1 : 0.8;
+    return (
+      <div
+        key={p.id}
+        className="polaroid-card absolute inset-0"
+        data-rotation={p.rotate}
+        style={{
+          zIndex: p.zIndex,
+          transform: `translateY(${targetY}px) scale(${targetScale}) rotate(${p.rotate}deg)`,
+          transition: "transform 0.65s cubic-bezier(0.22, 1, 0.36, 1)",
+        }}
+      >
+        <div
+          ref={(el) => { polaroidRefs.current[i] = el; }}
+          className="absolute inset-0 bg-[#fcf6e6] rounded-[13.84px] shadow-[0px_5px_36.9px_18.45px_rgba(0,0,0,0.06)] flex justify-center items-center overflow-clip"
+          style={{ willChange: "transform" }}
+        >
+          <div className="absolute left-[30.1px] top-[27.4px] w-[789.75px] h-[480px] flex flex-col gap-[28.6px]">
+            <div className="bg-black w-full h-[400.41px] rounded-[9.23px] shrink-0 overflow-hidden relative">
+              {p.isVideo ? (
+                <VideoPolaroid src={p.src} isActive={activeIndex === i} />
+              ) : (
+                <img src={p.src} alt={p.title} className="absolute inset-0 w-full h-full object-cover pointer-events-none" />
+              )}
+            </div>
+            <div className="flex font-['Inter',sans-serif] items-center justify-between leading-[normal] text-black w-full whitespace-nowrap">
+              <p className="text-[36.9px] tracking-[-2.21px] font-normal">{p.title}</p>
+              <p className="text-[32.3px] tracking-[-0.65px] font-normal">{p.date}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  if (compact) {
+    const handCls = "font-['Just_Another_Hand',cursive] text-[clamp(26px,6.6vw,48px)] leading-[0.85] text-black opacity-50";
+    return (
+      <section id="journal-section" ref={containerRef} className="bg-[#fffcf3] relative w-full" data-name="Travel">
+        <div ref={triggerRef} className="w-full h-[100svh] relative overflow-hidden flex flex-col items-center justify-center px-5 sm:px-10 pt-14 gap-[2.5svh]">
+          <p className="font-['Instrument_Serif',serif] leading-[0.85] text-[clamp(44px,min(13.5vw,11svh),124px)] text-black text-center tracking-[-0.03em] m-0">
+            My Travel Snapshots
+          </p>
+          <p className={`${handCls} self-start text-left max-w-[78%] sm:max-w-[60%]`} style={{ minHeight: "2.55em" }}>
+            {leftTyped.replace(/\n/g, " ")}
+            {leftTyped.length < LEFT_TEXT.length && (
+              <span className="inline-block w-[2px] h-[0.8em] bg-black ml-1 align-middle animate-pulse" />
+            )}
+          </p>
+          <div className="relative shrink-0" style={{ width: CARD_W * scale, height: (CARD_H + (polaroids.length - 1) * 4 + 20) * scale }}>
+            <div className="absolute left-0 top-0 origin-top-left" style={{ width: CARD_W, height: CARD_H, transform: `scale(${scale})` }}>
+              {polaroids.map((p, i) => renderCard(p, i, 2200, 4))}
+            </div>
+          </div>
+          <p className={`${handCls} self-end text-right max-w-[78%] sm:max-w-[60%]`} style={{ minHeight: "2.55em" }}>
+            {rightTyped.replace(/\n/g, " ")}
+            {rightTyped.length > 0 && rightTyped.length < RIGHT_TEXT.length && (
+              <span className="inline-block w-[2px] h-[0.8em] bg-black ml-1 align-middle animate-pulse" />
+            )}
+          </p>
+          <div className="font-['JetBrains_Mono',monospace] text-[12px] text-black/40 tabular-nums">
+            {String(activeIndex + 1).padStart(2, "0")} / {String(polaroids.length).padStart(2, "0")}
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section id="journal-section" ref={containerRef} className="bg-[#fffcf3] relative w-full" data-name="Travel">

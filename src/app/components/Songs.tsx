@@ -4,6 +4,7 @@ import imgImage40 from "../../assets/a24cb39d900485d56afd7b02d380c9d99b9b4d16.pn
 import imgTag from "../../assets/hanging tag.png";
 import imgPin from "../../assets/red pin.png";
 import songsData from "../data/songs.json";
+import { useLayoutMode } from "../hooks/useLayoutMode";
 
 // Glob import all mp3s
 const mp3Modules = import.meta.glob('../../songs/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -23,6 +24,7 @@ function ShiftLetter({ ch, className }: { ch: string; className?: string }) {
   const phaseRef      = React.useRef<"ready" | "playing">("ready");
   const pendingReset  = React.useRef(false);
   const cloneRef      = React.useRef<HTMLSpanElement>(null);
+  const rootRef       = React.useRef<HTMLSpanElement>(null);
 
   const updatePhase = (p: "ready" | "playing") => {
     phaseRef.current = p;
@@ -47,6 +49,13 @@ function ShiftLetter({ ch, className }: { ch: string; className?: string }) {
   const handleEnter = () => {
     if (phaseRef.current === "ready") updatePhase("playing");
   };
+  // Touch: a finger sliding across the word dispatches "shiftletter" on each letter it passes
+  React.useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    el.addEventListener("shiftletter", handleEnter);
+    return () => el.removeEventListener("shiftletter", handleEnter);
+  });
 
   // If the user's mouse leaves early, the physics just finishes the current cycle and snaps.
   // If the user rests their mouse inside permanently, the cycle naturally resolves to ready seamlessly.
@@ -61,6 +70,8 @@ function ShiftLetter({ ch, className }: { ch: string; className?: string }) {
 
   return (
     <span
+      ref={rootRef}
+      data-shiftletter=""
       style={{ display: "inline-block", overflow: "hidden", position: "relative", lineHeight: "inherit" }}
       onMouseEnter={handleEnter}
       onMouseLeave={handleLeave}
@@ -108,7 +119,10 @@ function ShiftLetter({ ch, className }: { ch: string; className?: string }) {
  * @returns {JSX.Element} Fluid dynamic audio player UI wrapping a 2D hovering DOM disc tracker.
  */
 export function Songs() {
+  const { compact } = useLayoutMode();
   const [scale, setScale] = useState(1);
+  /** Compact: rendered diameter of the vinyl block (native artwork is 989px). */
+  const [vinylSize, setVinylSize] = useState(360);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isAudioLoading, setIsAudioLoading] = useState(false);
   const [activeSongId, setActiveSongId] = useState("1");
@@ -259,6 +273,7 @@ export function Songs() {
     const updateScale = () => {
       const s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
       setScale(s);
+      setVinylSize(Math.min(window.innerWidth * 0.86, 560, window.innerHeight * 0.55));
     };
     updateScale();
     window.addEventListener("resize", updateScale);
@@ -429,6 +444,233 @@ export function Songs() {
   // The object keys are like '../../songs/Filename.mp3'
   const matchingGlobKey = Object.keys(mp3Modules).find(k => k.includes(activeSong.fileName));
   const activeAudioSrc = matchingGlobKey ? mp3Modules[matchingGlobKey] : "";
+
+  if (compact) {
+    const vs = vinylSize / 989;
+    const shiftUnderFinger = (e: React.TouchEvent) => {
+      const t = e.touches[0];
+      if (!t) return;
+      const hit = document.elementFromPoint(t.clientX, t.clientY)?.closest("[data-shiftletter]");
+      hit?.dispatchEvent(new Event("shiftletter"));
+    };
+    const artistCls = "font-['Space_Grotesk'] font-normal leading-[0.86] tracking-[-0.06em] text-black text-[clamp(52px,15vw,132px)]";
+    return (
+      <section className="bg-[#fffcf3] relative w-full overflow-hidden pt-24 pb-16 sm:pt-28" data-name="SongsRec">
+        <audio
+          ref={audioRef}
+          src={activeAudioSrc}
+          onLoadedMetadata={handleLoadedMetadata}
+          onEnded={handleAudioEnded}
+          onWaiting={() => setIsAudioLoading(true)}
+          onPlaying={() => setIsAudioLoading(false)}
+          onCanPlay={() => setIsAudioLoading(false)}
+        />
+        <style>{`
+          @keyframes waveform { 0%, 100% { transform: scaleY(0.2); } 50% { transform: scaleY(1); } }
+          @keyframes loadingWave { 0%, 100% { transform: scaleY(0.15); opacity: 0.4; } 50% { transform: scaleY(0.65); opacity: 1; } }
+        `}</style>
+
+        {/* Artist + genres + hanging tag */}
+        <div className="relative px-5 sm:px-10 pr-[30vw] sm:pr-[200px]">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={`artist-${activeSongId}-${currentArtistIndex}`}
+              initial={{ opacity: 0, filter: "blur(6px)", y: 12 }}
+              animate={{ opacity: 1, filter: "blur(0px)", y: 0 }}
+              exit={{ opacity: 0, filter: "blur(6px)", y: -12 }}
+              transition={{ duration: 0.5, ease: [0.76, 0, 0.24, 1] }}
+              className={artistCls}
+              onTouchStart={shiftUnderFinger}
+              onTouchMove={shiftUnderFinger}
+            >
+              {artistLines.map((l, i) => (
+                <div key={i} className="whitespace-nowrap flex items-baseline">
+                  {l.split("").map((ch, j) => <ShiftLetter key={j} ch={ch} />)}
+                </div>
+              ))}
+            </motion.div>
+          </AnimatePresence>
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={`genres-${activeSongId}`}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.45, ease: [0.76, 0, 0.24, 1] }}
+              className="flex flex-wrap gap-x-3 mt-3 font-['Inter',sans-serif] font-medium text-[clamp(13px,3.4vw,20px)] tracking-[-0.06em] text-black uppercase"
+            >
+              {activeSong.genres.map((g, i) => (
+                <span key={i}>{g}{i < activeSong.genres.length - 1 ? " ," : ""}</span>
+              ))}
+            </motion.div>
+          </AnimatePresence>
+          <div
+            className="absolute right-4 sm:right-10 -top-6 w-[clamp(84px,22vw,150px)] aspect-[228/339]"
+            data-name="Hanging Tag"
+            style={{ touchAction: "none" }}
+            onPointerDown={(e) => { lastMouseX.current = e.clientX; tagRotate.set(e.clientX % 2 ? 4 : -4); }}
+            onPointerMove={handleTagMouseMove}
+            onPointerUp={handleTagMouseLeave}
+          >
+            <motion.div
+              className="absolute inset-0 pointer-events-none"
+              style={{ rotate: smoothedTagRotate, transformOrigin: "67.5% 0%" }}
+            >
+              <img src={imgTag} alt="Sleeve info" className="absolute inset-0 w-full h-full object-contain" />
+            </motion.div>
+            <div className="absolute left-[56%] -top-[7%] w-[23%] aspect-square pointer-events-none z-10">
+              <img src={imgPin} alt="Pin" className="absolute inset-0 w-full h-full object-contain drop-shadow-sm" />
+            </div>
+          </div>
+        </div>
+
+        {/* Vinyl */}
+        <div className="flex justify-center mt-8 sm:mt-10">
+          <div
+            ref={vinylRef}
+            className="relative select-none"
+            style={{ width: vinylSize, height: vinylSize, touchAction: isDragging ? "none" : "pan-y" }}
+            data-name="Vinyl display"
+          >
+            <div className="absolute left-0 top-0 w-[989px] h-[989px] origin-top-left" style={{ transform: `scale(${vs})` }}>
+              <svg className="absolute inset-0 w-[989px] h-[989px] pointer-events-none" viewBox="0 0 989 989" fill="none">
+                <circle cx="494.5" cy="494.5" r="493" stroke="url(#trackGradM)" strokeOpacity="0.28" strokeWidth="3" />
+                <defs>
+                  <linearGradient id="trackGradM" x1="494.5" x2="502.7" y1="0" y2="989" gradientUnits="userSpaceOnUse">
+                    <stop stopColor="#666666" stopOpacity="0" />
+                    <stop offset="1" stopColor="#666666" stopOpacity="0.78" />
+                  </linearGradient>
+                </defs>
+              </svg>
+              <svg className="absolute inset-0 w-[989px] h-[989px] pointer-events-none" viewBox="0 0 989 989" fill="none">
+                <path
+                  d="M 1.5 494.5 A 493 493 0 1 1 494.5 987.5"
+                  stroke="#720808"
+                  strokeWidth="6"
+                  strokeDasharray={fullArcLength}
+                  strokeDashoffset={fullArcLength - visibleLength}
+                />
+              </svg>
+              <div
+                className="absolute left-1/2 top-1/2 w-[935.5px] h-[941.6px] mix-blend-multiply overflow-hidden rounded-full origin-center pointer-events-none"
+                style={{ transform: `translate(-50%, -50%) rotate(${rotation}deg)` }}
+              >
+                <img draggable="false" src={imgImage40} alt="Vinyl" className="absolute w-[100.66%] h-[139.99%] left-[-0.44%] top-[-19.79%] max-w-none object-cover pointer-events-none" />
+              </div>
+              <button
+                type="button"
+                onClick={togglePlay}
+                aria-label={isPlaying ? "Pause" : "Play"}
+                className="absolute w-[363px] h-[363px] bg-[#FFFCF3] rounded-full left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center"
+              >
+                {isPlaying ? (
+                  <div className="flex items-end gap-[10px] h-[96px]">
+                    {[{ h: "76px", d: "0.9s", delay: "0s" }, { h: "96px", d: "1.1s", delay: "0.2s" }, { h: "68px", d: "0.8s", delay: "0.4s" }, { h: "78px", d: "1.2s", delay: "0.1s" }].map((b, i) => (
+                      <div
+                        key={i}
+                        className="w-[14px] bg-[#c80f0f] origin-bottom"
+                        style={{
+                          height: b.h,
+                          animation: isAudioLoading ? `loadingWave 0.8s ease-in-out infinite ${i * 0.15}s` : `waveform ${b.d} ease-in-out infinite ${b.delay}`,
+                        }}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <svg width="120" height="120" viewBox="0 0 24 24" fill="#c80f0f"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" /></svg>
+                )}
+              </button>
+              <div className="absolute left-[664px] top-[470px] flex text-white w-[250px] z-20 mx-[25px] pointer-events-none">
+                <span className="font-['Inter'] font-semibold text-[34px] leading-[0.85] mt-1 mr-[12px] shrink-0 tabular-nums">
+                  {activeSong.id.toString().padStart(2, "0")}.
+                </span>
+                <div className="font-['Inter'] font-medium text-[46px] leading-[0.96] break-words uppercase">
+                  {activeSong.title}
+                </div>
+              </div>
+              <div
+                className="absolute -translate-x-1/2 -translate-y-1/2 z-20 p-[30px]"
+                style={{ left: `${dotX}px`, top: `${dotY}px`, touchAction: "none" }}
+                onPointerDown={handlePointerDown}
+              >
+                <svg width="72" height="72" viewBox="0 0 36 36" fill="none">
+                  <circle cx="18" cy="18" r="18" fill="#FFFCF3" />
+                  <circle cx="18" cy="18" r="16.6" stroke="black" strokeOpacity="0.3" strokeWidth="2.6" />
+                  <circle cx="18" cy="18" r="7" fill="#C80F0F" />
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="flex justify-center mt-4 font-['JetBrains_Mono'] font-medium text-[13px] gap-[5px] tabular-nums">
+          <span className="text-black">{elapsedFormatted}</span>
+          <span className="text-black">/</span>
+          <span className="text-black/50">{totalFormatted}</span>
+        </div>
+
+        {/* Track list */}
+        <div className="px-5 sm:px-10 mt-10 max-w-[900px] mx-auto">
+          <div className="flex justify-between items-center mb-4">
+            <div className="flex items-center gap-3">
+              <h3 className="text-[#c80f0f] text-[clamp(18px,4.6vw,26px)] font-['Inter',sans-serif] font-normal tracking-[-0.06em] whitespace-nowrap leading-[0.853] m-0">
+                SOME FAVOURITES
+              </h3>
+              <button onClick={togglePlay} aria-label={isPlaying ? "Pause" : "Play"} className="size-8 flex items-center justify-center text-[#c80f0f]">
+                {isPlaying ? (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" /><rect x="14" y="4" width="4" height="16" /></svg>
+                ) : (
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" /></svg>
+                )}
+              </button>
+            </div>
+            <a
+              href="https://open.spotify.com/playlist/1dnd3RjsOKjrIyneiw4iaC?si=573117f8991d4ef0"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[13px] sm:text-[15px] font-['Inter',sans-serif] font-medium underline tracking-[-0.06em] text-black whitespace-nowrap"
+            >
+              VIEW PLAYLIST
+            </a>
+          </div>
+          <div
+            data-lenis-prevent="true"
+            className="flex flex-col gap-[2px] max-h-[min(440px,56svh)] overflow-y-auto overscroll-contain -mx-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            style={{ maskImage: "linear-gradient(to bottom, black 88%, transparent)", WebkitMaskImage: "linear-gradient(to bottom, black 88%, transparent)" }}
+          >
+            {songsData.map((song, i) => {
+              const isActive = song.id === activeSongId;
+              return (
+                <button
+                  type="button"
+                  key={song.id}
+                  onClick={() => handleSongClick(song.id)}
+                  className={`flex items-center w-full text-left gap-3 rounded-[12px] px-2 py-2 transition-colors ${isActive ? "bg-black/[0.05]" : "active:bg-black/[0.03]"}`}
+                >
+                  <span className="font-['Inter',sans-serif] font-semibold text-[13px] w-6 tabular-nums text-black shrink-0">
+                    {(i + 1).toString().padStart(2, "0")}
+                  </span>
+                  <div className="size-11 sm:size-12 rounded-[6px] shrink-0 relative overflow-hidden bg-[#d9d9d9]">
+                    {song.cover && <img src={song.cover} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />}
+                  </div>
+                  <div className="flex flex-col min-w-0 flex-1">
+                    <span className={`font-['Inter',sans-serif] font-semibold text-[14px] sm:text-[16px] uppercase truncate tracking-[-0.04em] ${isActive ? "text-[#c80f0f]" : "text-black"}`}>
+                      {song.title}
+                    </span>
+                    <span className="font-['Inter',sans-serif] font-medium text-[12px] sm:text-[14px] text-black/50 uppercase truncate tracking-[-0.04em]">
+                      {song.album}
+                    </span>
+                  </div>
+                  <span className="font-['JetBrains_Mono'] text-[12px] text-black/40 tabular-nums shrink-0">
+                    {isActive && isPlaying ? "▶" : song.duration}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section

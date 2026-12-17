@@ -14,6 +14,7 @@ import { LoadingScreen } from "./components/LoadingScreen";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Outlet, useLocation } from "react-router";
+import { useLayoutMode } from "./hooks/useLayoutMode";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -83,15 +84,12 @@ export default function Root() {
     setPrevLocation(location.pathname);
   }, [location.pathname, prevLocation]);
 
-  const [isMobile, setIsMobile] = useState(
-    typeof window !== "undefined" ? window.innerWidth <= 768 : false
-  );
-
-  useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth <= 768);
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
+  /**
+   * Phones skip the cinematic LoadingScreen (same as before); touch devices and
+   * compact viewports skip the custom cursor. Every section now renders on all
+   * devices — each one picks its own compact layout via `useLayoutMode`.
+   */
+  const { phone: isMobile, compact, touch } = useLayoutMode();
 
   useEffect(() => {
     if (isMobile) {
@@ -160,22 +158,17 @@ export default function Root() {
        * and mechanically unmounts itself permanently when transitions conclude.
        */}
       {!isMobile && <LoadingScreen />}
-      {!isMobile && <CustomCursor />}
-      
+      {!(compact || touch) && <CustomCursor />}
+
       <Navbar />
       <Hero />
-      
-      {!isMobile && (
-        <>
-          <About />
-          <Projects />
-          <Archives />
-          <Travel />
-          <Songs />
-          <Art />
-        </>
-      )}
-      
+      <About />
+      <Projects />
+      <Archives />
+      <Travel />
+      <Songs />
+      <Art />
+
       <Footer />
       <Outlet />
     </div>

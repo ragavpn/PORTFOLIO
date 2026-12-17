@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import imgGeminiGeneratedImageBnf70Cbnf70Cbnf71 from "../../assets/a6fe2b506a0a432a9e17a0ef38b5ca4b3fa14f15.png";
 import svgPaths from "../../imports/svg-hsdg76jmon";
+import { useLayoutMode } from "../hooks/useLayoutMode";
 /**
  * Core Application Hero Section.
  * 
@@ -13,6 +14,10 @@ import svgPaths from "../../imports/svg-hsdg76jmon";
  */
 export function Hero() {
   const [revealed, setRevealed] = useState(false);
+  const { compact } = useLayoutMode();
+  /** Desktop-only vs compact-only visibility (phones, portrait tablets, touch devices). */
+  const D = compact ? "hidden" : "block";
+  const M = compact ? "block" : "hidden";
 
   useEffect(() => {
     const onReveal = () => {
@@ -55,7 +60,7 @@ export function Hero() {
 
         {/* ── "Hi, I'm Ragav" title SVG (Desktop: mask reveal) ── */}
         <div
-          className={`hidden md:block w-[70vw] max-w-[1100px] mx-auto ${baseTransition}`}
+          className={`${D} w-[70vw] max-w-[1100px] mx-auto ${baseTransition}`}
           data-name="Hi, I'm Ragav"
           data-cursor="hero-title"
           style={{
@@ -85,7 +90,7 @@ export function Hero() {
 
         {/* ── Hero image (Mobile: in-flow, stands on top of title) ── */}
         <div
-          className={`block md:hidden mx-auto w-[25vw] max-w-[120px] overflow-hidden rounded-xl z-30 mb-[-5vw] relative ${baseTransition}`}
+          className={`${M} mx-auto w-[28vw] max-w-[220px] overflow-hidden rounded-xl z-30 mb-[-5vw] relative ${baseTransition}`}
           data-name="Hero Image Mobile"
           style={{
             opacity: revealed ? 1 : 0,
@@ -104,7 +109,7 @@ export function Hero() {
 
         {/* ── "Hi, I'm Ragav" title SVG (Mobile: float-in, no mask) ── */}
         <div
-          className={`block md:hidden w-[85vw] mx-auto ${baseTransition}`}
+          className={`${M} w-[86vw] max-w-[820px] mx-auto ${baseTransition}`}
           data-name="Hi, I'm Ragav"
           style={{
             opacity: revealed ? 1 : 0,
@@ -136,7 +141,7 @@ export function Hero() {
 
         {/* ── Sub-text (Desktop) ── */}
         <div
-          className={`hidden md:flex flex-col font-sans items-center justify-center text-[#090909] tracking-[-0.02em] font-light uppercase whitespace-nowrap z-20 mx-[0px] my-[5px] ${baseTransition}`}
+          className={`${compact ? "hidden" : "flex"} flex-col font-sans items-center justify-center text-[#090909] tracking-[-0.02em] font-light uppercase whitespace-nowrap z-20 mx-[0px] my-[5px] ${baseTransition}`}
           style={{
             opacity: revealed ? 1 : 0,
             transform: revealed ? "translateY(0px)" : "translateY(50px)",
@@ -155,7 +160,7 @@ export function Hero() {
 
         {/* ── Sub-text (Mobile Fallback) ── */}
         <div
-          className={`flex md:hidden flex-col font-sans items-center text-center justify-center text-[#090909] uppercase z-20 mt-[16px] max-w-[80vw] ${baseTransition}`}
+          className={`${compact ? "flex" : "hidden"} flex-col font-sans items-center text-center justify-center text-[#090909] uppercase z-20 mt-[14px] sm:mt-[20px] max-w-[90vw] ${baseTransition}`}
           style={{
             opacity: revealed ? 1 : 0,
             transform: revealed ? "translateY(0px)" : "translateY(50px)",
@@ -164,15 +169,18 @@ export function Hero() {
             transitionDelay: revealed ? "800ms" : "0ms",
           }}
         >
-          <p className="font-['Inter',sans-serif] text-[14px] font-semibold leading-snug tracking-[-0.3px]">
-            Load my profile in desktop version to view everything... But you can contact me below
+          <p className="font-['Inter',sans-serif] font-light text-[clamp(15px,4.4vw,34px)] leading-[1.05] tracking-[-0.05em]">
+            Creative Developer living in Bangalore,
+          </p>
+          <p className="font-['Inter',sans-serif] font-light text-[clamp(15px,4.4vw,34px)] leading-[1.05] tracking-[-0.05em]">
+            Freelancer, and working @ CAPITAL ONE
           </p>
         </div>
       </div>
 
       {/* ── Hero image (Desktop: absolute positioned) ── */}
       <div
-        className={`hidden md:block absolute right-[2%] xl:right-[5%] top-[30%] w-[clamp(100px,25vw,360px)] z-30 overflow-hidden rounded-2xl ${baseTransition}`}
+        className={`${D} absolute right-[2%] xl:right-[5%] top-[30%] w-[clamp(100px,25vw,360px)] z-30 overflow-hidden rounded-2xl ${baseTransition}`}
         data-name="Hero Image"
         style={{
           opacity: revealed ? 1 : 0,

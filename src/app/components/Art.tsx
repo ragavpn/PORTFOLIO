@@ -25,6 +25,7 @@ import imgLinkedin from "../../assets/LINKEDIN.png";
 import imgInstagram from "../../assets/INSTA.png";
 import imgBehance from "../../assets/behnace.png";
 import imgWordmark from "../../assets/Vector.png";
+import { useLayoutMode } from "../hooks/useLayoutMode";
 
 function Frame1() {
   return (
@@ -683,7 +684,7 @@ function Paintings() {
  * 
  * @returns {JSX.Element} Fluid viewport-locked pointer interaction canvas bounded by global scaling constraints.
  */
-export function Art() {
+function ArtDesktop() {
   const containerRef = useRef<HTMLDivElement>(null);
   const trailContainerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
@@ -832,6 +833,138 @@ export function Art() {
       </div>
 
       <div ref={trailContainerRef} className="absolute inset-0 w-full h-full pointer-events-none" />
+    </section>
+  );
+}
+
+
+/**
+ * Art entry point — desktop keeps the 1920px scaled canvas (with the contact card
+ * embedded); compact screens get a fluid layout and the Footer renders the contact card.
+ */
+export function Art() {
+  const { compact } = useLayoutMode();
+  return compact ? <ArtCompact /> : <ArtDesktop />;
+}
+
+const PAINTING_CARDS = [Frame17, Frame14, Frame12, Frame6, Frame4, Frame8, Frame10];
+const CARD_NATIVE_W = 400.327;
+const CARD_NATIVE_H = 490.812;
+
+function ArtCompact() {
+  const trailZoneRef = useRef<HTMLDivElement>(null);
+  const trailLayerRef = useRef<HTMLDivElement>(null);
+  const [cardW, setCardW] = useState(260);
+
+  useLayoutEffect(() => {
+    const onResize = () => setCardW(Math.min(window.innerWidth * 0.64, 320));
+    onResize();
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  /** Image trail that follows a finger (or mouse) across the headline. */
+  useEffect(() => {
+    const zone = trailZoneRef.current;
+    const layer = trailLayerRef.current;
+    if (!zone || !layer) return;
+    let idx = 0;
+    let last: { x: number; y: number } | null = null;
+    const spawn = (clientX: number, clientY: number) => {
+      const rect = layer.getBoundingClientRect();
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+      if (last && Math.hypot(x - last.x, y - last.y) < 26) return;
+      last = { x, y };
+      const img = document.createElement("img");
+      img.src = cursorImages[idx++ % cursorImages.length];
+      const w = Math.min(window.innerWidth * 0.32, 180);
+      img.className = "absolute pointer-events-none object-contain";
+      img.style.cssText += `width:${w}px;height:${w * 0.628}px;left:${x}px;top:${y}px;z-index:30;` +
+        `transform:translate(-50%,-50%) rotate(${Math.random() * 40 - 20}deg);opacity:1;` +
+        `transition:opacity .5s ease-out, transform .5s ease-out;`;
+      layer.appendChild(img);
+      requestAnimationFrame(() => setTimeout(() => {
+        img.style.opacity = "0";
+        img.style.transform += " scale(0.5)";
+      }, 60));
+      setTimeout(() => img.remove(), 600);
+    };
+    const onTouch = (e: TouchEvent) => { const t = e.touches[0]; if (t) spawn(t.clientX, t.clientY); };
+    const onMouse = (e: MouseEvent) => spawn(e.clientX, e.clientY);
+    const reset = () => { last = null; };
+    zone.addEventListener("touchstart", onTouch, { passive: true });
+    zone.addEventListener("touchmove", onTouch, { passive: true });
+    zone.addEventListener("touchend", reset, { passive: true });
+    zone.addEventListener("mousemove", onMouse, { passive: true });
+    zone.addEventListener("mouseleave", reset, { passive: true });
+    return () => {
+      zone.removeEventListener("touchstart", onTouch);
+      zone.removeEventListener("touchmove", onTouch);
+      zone.removeEventListener("touchend", reset);
+      zone.removeEventListener("mousemove", onMouse);
+      zone.removeEventListener("mouseleave", reset);
+    };
+  }, []);
+
+  const k = cardW / CARD_NATIVE_W;
+  const serif = "font-['Instrument_Serif',serif] opacity-50 tracking-[-0.03em]";
+  const script = "font-['Sloop_Script',cursive] text-[1.06em]";
+
+  return (
+    <section id="art-trail-zone" className="bg-[#fffcf3] relative w-full pt-20 sm:pt-28 overflow-x-clip">
+      <div className="absolute inset-x-0 top-[4%] h-[55%] opacity-40 pointer-events-none overflow-hidden" data-name="Background">
+        <img alt="" src={imgBackground} className="absolute left-1/2 top-0 -translate-x-1/2 h-full w-auto max-w-none" />
+      </div>
+      <div ref={trailLayerRef} className="absolute inset-0 pointer-events-none z-30" />
+
+      {/* Headline — touch/drag over it to spawn the image trail */}
+      <div ref={trailZoneRef} className="relative z-10 px-4 py-6 text-black text-center leading-[1.05] text-[clamp(44px,11.6vw,112px)] whitespace-nowrap">
+        <div><span className={serif}>The </span><span className={script}>Creativity</span><span className={serif}> doesn't</span></div>
+        <div><span className={serif}>pertain to </span><span className={script}>Digital</span><span className={serif}> spaces</span></div>
+      </div>
+
+      <div className="relative z-10 px-6 sm:px-12 mt-8 sm:mt-12 max-w-[820px] mx-auto text-center">
+        <p className="font-['Inter_Display',sans-serif] text-[clamp(22px,5.6vw,44px)] leading-[0.95] tracking-[-0.06em] text-black m-0">
+          Taking up traditional <i className="font-light">Pencil Sketches</i>, <i className="font-light">Acrylic Paintings</i> and{" "}
+          <i className="font-light">3D Origami</i>, my hands never stayed still trying to get the minute perfections in order.
+        </p>
+        <p className="font-['Just_Another_Hand',cursive] text-[clamp(22px,5.4vw,34px)] leading-[0.8] opacity-50 mt-4">
+          ↑ drag your finger across the words above
+        </p>
+      </div>
+
+      {/* Paintings rail */}
+      <motion.div
+        initial="collapsed"
+        whileInView="expanded"
+        viewport={{ once: false, amount: 0.6 }}
+        className="relative z-10 mt-10 sm:mt-14 flex gap-5 overflow-x-auto snap-x snap-mandatory py-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        style={{ paddingLeft: `calc(50% - ${cardW / 2}px)`, paddingRight: `calc(50% - ${cardW / 2}px)` }}
+      >
+        {PAINTING_CARDS.map((Card, i) => (
+          /* Same "cards expand" idea as desktop: the deck starts stacked & fanned on the
+             first card, then deals out along the rail whenever it scrolls into view. */
+          <motion.div
+            key={i}
+            className="snap-center shrink-0 rounded-[18px] shadow-[0_10px_30px_rgba(0,0,0,0.12)] relative"
+            style={{ width: cardW, height: CARD_NATIVE_H * k, zIndex: PAINTING_CARDS.length - i }}
+            variants={{
+              collapsed: { x: -i * (cardW + 20) + i * 4, y: i * 3, rotate: i * 4 - 2, transition: { type: "spring", stiffness: 80, damping: 20 } },
+              expanded: { x: 0, y: 0, rotate: i % 2 ? 1.5 : -1.5, transition: { type: "spring", stiffness: 70, damping: 16, delay: 0.15 + i * 0.06 } },
+            }}
+          >
+            <div className="origin-top-left rounded-[27.42px] overflow-hidden" style={{ width: CARD_NATIVE_W, height: CARD_NATIVE_H, transform: `scale(${k})` }}>
+              <Card />
+            </div>
+          </motion.div>
+        ))}
+      </motion.div>
+
+      {/* Sticker collage that sits above the contact card */}
+      <div className="relative z-10 mt-6 -mb-3 flex justify-center">
+        <img src={imgProfile1} alt="" className="w-[min(68vw,400px)] h-auto pointer-events-none select-none" />
+      </div>
     </section>
   );
 }
