@@ -64,6 +64,8 @@ export function LoadingScreen() {
   const [rectScale, setRectScale] = useState(1);
   const [mounted, setMounted] = useState(true);
   const hasRun = useRef(false);
+  /** Phones: line the wordmark up with the mobile navbar logo. */
+  const small = typeof window !== "undefined" && window.innerWidth < 640;
 
   const isFirstVisit = !sessionStorage.getItem("portfolio_visited");
   const counterDuration = isFirstVisit ? 5000 : 2500;
@@ -188,11 +190,11 @@ export function LoadingScreen() {
             exit={{ opacity: 0, transition: { duration: 0.3 } }}
             style={{
               position: "fixed",
-              top: 33,
-              left: 40,
+              top: small ? 20 : 33,
+              left: small ? 20 : 40,
               zIndex: 999999,
               fontFamily: "'SG Grotesk DEMO', 'Inter Display', sans-serif",
-              fontSize: 25,
+              fontSize: small ? 18 : 25,
               fontWeight: 300,
               letterSpacing: "-0.75px",
               color: "#fffcf3",
@@ -214,8 +216,8 @@ export function LoadingScreen() {
             exit={{ opacity: 0, transition: { duration: 0.3 } }}
             style={{
               position: "fixed",
-              bottom: 44,
-              right: 44,
+              bottom: small ? 28 : 44,
+              right: small ? 24 : 44,
               zIndex: 999999,
               fontFamily: "'Inter Display', 'Inter', sans-serif",
               fontSize: 80,

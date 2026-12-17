@@ -85,23 +85,12 @@ export default function Root() {
   }, [location.pathname, prevLocation]);
 
   /**
-   * Phones skip the cinematic LoadingScreen (same as before); touch devices and
-   * compact viewports skip the custom cursor. Every section now renders on all
+   * The cinematic LoadingScreen runs on every device; touch devices and compact
+   * viewports skip the custom cursor. Every section now renders on all
    * devices — each one picks its own compact layout via `useLayoutMode`.
    */
-  const { phone: isMobile, compact, touch } = useLayoutMode();
+  const { compact, touch } = useLayoutMode();
 
-  useEffect(() => {
-    if (isMobile) {
-      // Artificially trigger all sequence animations because LoadingScreen is purposely bypassed natively.
-      const timer = setTimeout(() => {
-        window.dispatchEvent(new Event("portfolioReady"));
-        window.dispatchEvent(new Event("heroReveal"));
-        if ((window as any).lenis) (window as any).lenis.start();
-      }, 300);
-      return () => clearTimeout(timer);
-    }
-  }, [isMobile]);
 
   useEffect(() => {
     const lenis = new Lenis({
@@ -157,7 +146,7 @@ export default function Root() {
        * Primary Loading screen strictly mounts over the Z-index index universally stack 
        * and mechanically unmounts itself permanently when transitions conclude.
        */}
-      {!isMobile && <LoadingScreen />}
+      <LoadingScreen />
       {!(compact || touch) && <CustomCursor />}
 
       <Navbar />

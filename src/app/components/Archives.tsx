@@ -81,16 +81,16 @@ const ITEM_SIZE = 506; // Massive intrinsic resolution so 60% zoom equals exactl
  * @returns {JSX.Element} Fluid drag-and-drop boundary layout holding scatter-plotted image assets.
  */
 type ArchivesCanvasProps = {
-  /** Rendered inside the full-screen "Explore canvas" overlay on touch / compact screens. */
+  /** Touch / compact screens: same canvas, plus scroll hand-off, lightbox and a view switch. */
   embedded?: boolean;
   /** When embedded, tapping an image opens the compact lightbox instead of the split-screen zoom. */
   onOpenImage?: (index: number) => void;
-  onClose?: () => void;
+  /** When embedded, switches to the simpler swipe-rail view. */
+  onSwitchView?: () => void;
 };
 
-function ArchivesDesktop({ embedded = false, onOpenImage, onClose }: ArchivesCanvasProps = {}) {
-  /** Small screens start zoomed-out so more than one tile is visible. */
-  const startZoomOut = embedded && typeof window !== "undefined" && window.innerWidth < 900;
+function ArchivesDesktop({ embedded = false, onOpenImage, onSwitchView }: ArchivesCanvasProps = {}) {
+  const startZoomOut = false; // always open at the NORMAL (60%) zoom
   const canvasWrapperRef = useRef<HTMLDivElement>(null);
   const splitLeftRef = useRef<HTMLDivElement>(null);
   const splitRightRef = useRef<HTMLDivElement>(null);
@@ -343,6 +343,23 @@ function ArchivesDesktop({ embedded = false, onOpenImage, onClose }: ArchivesCan
       edgeResistance: 0.8,
       zIndexBoost: false,
       inertia: false, // Disabling native hook since InertiaPlugin is not installed globally
+      onDrag: function() {
+        if (!embedded) return;
+        /**
+         * Touch scroll hand-off: the canvas captures every swipe, so once the grid hits
+         * its top/bottom edge, keep pushing the PAGE instead — you can always scroll
+         * past the section without getting stuck inside it.
+         */
+        // Use the raw finger movement (deltaY is damped by edgeResistance past the bounds)
+        const dy = this.pointerY - (this as any)._lastPointerY;
+        (this as any)._lastPointerY = this.pointerY;
+        if ((dy < 0 && this.y <= minY + 1) || (dy > 0 && this.y >= maxY - 1)) {
+          window.scrollBy(0, -dy);
+        }
+      },
+      onPress: function() {
+        (this as any)._lastPointerY = this.pointerY;
+      },
       onDragStart: function() {
         gsap.killTweensOf(this.target); // Catch and cancel any active momentum glides if grabbed instantly!
         document.body.classList.add("dragging");
@@ -677,11 +694,11 @@ function ArchivesDesktop({ embedded = false, onOpenImage, onClose }: ArchivesCan
       {embedded && (
         <button
           type="button"
-          aria-label="Close canvas"
-          onClick={onClose}
-          className="absolute top-4 right-4 sm:top-6 sm:right-6 z-[9999] size-11 rounded-full bg-white/10 backdrop-blur-md text-white text-[18px] flex items-center justify-center"
+          onClick={onSwitchView}
+          className="absolute top-[86px] sm:top-[118px] left-1/2 -translate-x-1/2 z-[9999] h-9 px-4 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-white font-['Inter_Display',sans-serif] text-[13px] tracking-[-0.3px] flex items-center gap-2 whitespace-nowrap"
         >
-          ✕
+          Switch to simple view
+          <svg viewBox="0 0 16 16" className="size-3" fill="none"><path d="M7.89873 16L6.35949 14.48L11.8278 9.08H0V6.92H11.8278L6.35949 1.52L7.89873 0L16 8L7.89873 16Z" fill="white" /></svg>
         </button>
       )}
       
@@ -808,10 +825,24 @@ export function Archives() {
 }
 
 function ArchivesCompact() {
+  const [view, setView] = useState<"canvas" | "rail">("canvas");
+  const [open, setOpen] = useState<number | null>(null);
+  if (view === "canvas") {
+    return (
+      <>
+        <div id="archives-section" className="relative w-full h-[100svh]">
+          <ArchivesDesktop embedded onOpenImage={(i) => setOpen(i)} onSwitchView={() => setView("rail")} />
+        </div>
+        <ArchivesLightbox open={open} setOpen={setOpen} />
+      </>
+    );
+  }
+  return <ArchivesRail open={open} setOpen={setOpen} onSwitchView={() => setView("canvas")} />;
+}
+
+function ArchivesRail({ open, setOpen, onSwitchView }: { open: number | null; setOpen: React.Dispatch<React.SetStateAction<number | null>>; onSwitchView: () => void }) {
   const railRef = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
-  const [open, setOpen] = useState<number | null>(null);
-  const [canvasOpen, setCanvasOpen] = useState(false);
 
   // Track which card is centred in the rail for the counter
   const handleRailScroll = useCallback(() => {
@@ -833,38 +864,6 @@ function ArchivesCompact() {
     const card = rail?.children[i] as HTMLElement | undefined;
     if (!rail || !card) return;
     rail.scrollTo({ left: card.offsetLeft - (rail.clientWidth - card.offsetWidth) / 2, behavior: "smooth" });
-  };
-
-  // Lock page scroll while the lightbox or the full-screen canvas is open
-  const locked = open !== null || canvasOpen;
-  useEffect(() => {
-    if (!locked) return;
-    const lenis = (window as any).lenis;
-    lenis?.stop();
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { if (open !== null) setOpen(null); else setCanvasOpen(false); }
-      if (e.key === "ArrowRight") setOpen((o) => (o === null ? o : (o + 1) % IMAGES.length));
-      if (e.key === "ArrowLeft") setOpen((o) => (o === null ? o : (o - 1 + IMAGES.length) % IMAGES.length));
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = prev;
-      lenis?.start();
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [locked, open]);
-
-  // Swipe left/right inside the lightbox
-  const touchStartX = useRef<number | null>(null);
-  const onLightboxTouchStart = (e: React.TouchEvent) => { touchStartX.current = e.touches[0].clientX; };
-  const onLightboxTouchEnd = (e: React.TouchEvent) => {
-    if (touchStartX.current === null || open === null) return;
-    const dx = e.changedTouches[0].clientX - touchStartX.current;
-    touchStartX.current = null;
-    if (Math.abs(dx) < 50) return;
-    setOpen((o) => (o === null ? o : (o + (dx < 0 ? 1 : -1) + IMAGES.length) % IMAGES.length));
   };
 
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -934,10 +933,10 @@ function ArchivesCompact() {
         </button>
         <button
           type="button"
-          onClick={() => setCanvasOpen(true)}
+          onClick={onSwitchView}
           className="h-11 px-5 rounded-full bg-[#fffcf3] text-black font-['Inter_Display',sans-serif] font-medium text-[14px] tracking-[-0.4px] flex items-center gap-2 shrink-0 active:scale-95 transition-transform"
         >
-          Explore canvas
+          Canvas view
           <svg viewBox="0 0 16 16" className="size-3" fill="none"><path d="M7.89873 16L6.35949 14.48L11.8278 9.08H0V6.92H11.8278L6.35949 1.52L7.89873 0L16 8L7.89873 16Z" fill="black" /></svg>
         </button>
         <div className="flex-1 h-px bg-white/15 ml-2 relative overflow-hidden">
@@ -948,13 +947,47 @@ function ArchivesCompact() {
         </div>
       </div>
 
-      {/* Full-screen draggable canvas — the desktop experience (drag, zoom levels, sound) */}
-      {canvasOpen && (
-        <div className="fixed inset-0 z-[150000] bg-[#090909]" role="dialog" aria-modal="true">
-          <ArchivesDesktop embedded onOpenImage={(i) => setOpen(i)} onClose={() => setCanvasOpen(false)} />
-        </div>
-      )}
+      <ArchivesLightbox open={open} setOpen={setOpen} />
+    </section>
+  );
+}
 
+function ArchivesLightbox({ open, setOpen }: { open: number | null; setOpen: React.Dispatch<React.SetStateAction<number | null>> }) {
+  // Lock page scroll while the lightbox is open
+  const locked = open !== null;
+  useEffect(() => {
+    if (!locked) return;
+    const lenis = (window as any).lenis;
+    lenis?.stop();
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(null);
+      if (e.key === "ArrowRight") setOpen((o) => (o === null ? o : (o + 1) % IMAGES.length));
+      if (e.key === "ArrowLeft") setOpen((o) => (o === null ? o : (o - 1 + IMAGES.length) % IMAGES.length));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      lenis?.start();
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [locked, open]);
+
+  // Swipe left/right inside the lightbox
+  const touchStartX = useRef<number | null>(null);
+  const onLightboxTouchStart = (e: React.TouchEvent) => { touchStartX.current = e.touches[0].clientX; };
+  const onLightboxTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current === null || open === null) return;
+    const dx = e.changedTouches[0].clientX - touchStartX.current;
+    touchStartX.current = null;
+    if (Math.abs(dx) < 50) return;
+    setOpen((o) => (o === null ? o : (o + (dx < 0 ? 1 : -1) + IMAGES.length) % IMAGES.length));
+  };
+
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return (
+    <>
       {/* Lightbox */}
       {open !== null && (
         <div
@@ -999,6 +1032,6 @@ function ArchivesCompact() {
           </div>
         </div>
       )}
-    </section>
+    </>
   );
 }
