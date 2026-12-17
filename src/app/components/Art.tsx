@@ -1,5 +1,5 @@
 import React, { useRef, useLayoutEffect, useState, useEffect } from "react";
-import { motion } from "motion/react";
+import { motion, useInView } from "motion/react";
 import svgPaths from "../../imports/svg-fctlv6cp1g";
 import imgBackground from "../../assets/3d47aee2a77f678c34dac332d486e89319cfdd31.png";
 import imgNewDoc201901021011171 from "../../assets/b87076761d8889ce01c9a0ea71011cd5b5c6b8be.png";
@@ -912,13 +912,17 @@ function ArtCompact() {
     };
   }, []);
 
-  /** Swipeable row of paintings, opened by tapping the deck and closed by scrolling the page. */
+  /** Swipeable row of paintings: opened by tapping the deck, closed by tapping it again or scrolling the page. */
   const [rowOpen, setRowOpen] = useState(false);
   const rowRef = useRef<HTMLDivElement>(null);
+  /** Fan spreads out while the deck is at least half on screen, and re-stacks when it leaves (desktop behaviour). */
+  const fanInView = useInView(rowRef, { amount: 0.5 });
   useEffect(() => {
-    if (!rowOpen) return;
     const row = rowRef.current;
-    if (row) row.scrollLeft = 0;
+    if (!rowOpen) {
+      if (row && row.scrollLeft > 0) row.scrollTo({ left: 0, behavior: "smooth" });
+      return;
+    }
     const startY = window.scrollY;
     const onScroll = () => {
       if (Math.abs(window.scrollY - startY) > 60) setRowOpen(false);
@@ -939,6 +943,14 @@ function ArtCompact() {
   /** Fixed box height that fits both the deck and the row, so opening the row never
       resizes the section (which would rescale the background artwork). */
   const paintingsH = Math.max(fanH, rowCardH + 40);
+  /** Fan sits centred in the full-width box; the row starts with card 1 centred on screen. */
+  const vw = fanBox + 32;
+  const fanX0 = (vw - fanW) / 2;
+  const fanY0 = (paintingsH - fanH) / 2;
+  const ROW_GAP = 16;
+  const rowPad = vw / 2 - rowCardW / 2;
+  const rowY0 = (paintingsH - rowCardH) / 2;
+  const rowTrackW = rowPad * 2 + FAN_ORDER.length * rowCardW + (FAN_ORDER.length - 1) * ROW_GAP;
   const serif = "font-['Instrument_Serif',serif] opacity-50 tracking-[-0.03em]";
   const script = "font-['Sloop_Script',cursive] text-[1.06em]";
 
@@ -962,107 +974,71 @@ function ArtCompact() {
         </p>
       </div>
 
-      {/* Paintings: a tappable box holding two layers.
+      {/* Paintings: one set of cards that morphs between two layouts.
           1) The deck, the same "cards expand" fan as desktop: a stacked pile that deals out
              along a diagonal when it scrolls into view (and re-stacks when it leaves).
-          2) A horizontally swipeable row of bigger paintings. Tapping the deck (stacked or
-             fanned) swaps to the row so people can actually look at them; scrolling the page
-             folds it back into the deck, and only another tap opens it again. */}
+          2) A horizontally swipeable row. Tapping the deck makes every card grow and glide
+             into a row so people can actually look at them; tapping the row (or scrolling
+             the page) glides them back into the fan. */}
       <div
-        className="relative z-10 mt-10 sm:mt-14 w-full cursor-pointer"
-        style={{ height: paintingsH }}
-        onClick={() => { if (!rowOpen) setRowOpen(true); }}
+        ref={rowRef}
+        data-lenis-prevent={rowOpen ? "" : undefined}
+        className="relative z-10 mt-10 sm:mt-14 w-full cursor-pointer [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        style={{
+          height: paintingsH,
+          overflowX: rowOpen ? "auto" : "hidden",
+          overflowY: "hidden",
+          touchAction: rowOpen ? "pan-x pan-y" : undefined,
+        }}
+        onClick={() => setRowOpen((o) => !o)}
         data-name="Paintings"
       >
-      {/* Paintings — same "cards expand" deck as desktop: a stacked, fanned pile that
-            deals out along a diagonal when it scrolls into view (and re-stacks when it leaves). */}
-        <div
-          className="absolute left-1/2"
-          style={{
-            top: (paintingsH - fanH) / 2,
-            width: fanW,
-            height: fanH,
-            opacity: rowOpen ? 0 : 1,
-            transform: `translateX(-50%) scale(${rowOpen ? 0.92 : 1})`,
-            transition: "opacity 350ms ease, transform 450ms cubic-bezier(0.25, 0.46, 0.45, 0.94)",
-            pointerEvents: rowOpen ? "none" : "auto",
-          }}
-        >
-        <motion.div
-          className="relative"
-          style={{ width: fanW, height: fanH }}
-          initial="collapsed"
-          whileInView="expanded"
-          viewport={{ once: false, amount: 0.5 }}
-        >
+        <div className="relative h-full" style={{ width: rowOpen ? rowTrackW : "100%" }}>
           {FAN_ORDER.map((Card, i) => {
             // i = 0 is the top-left card (top of the pile), matching desktop's z-order
             const zIndexBase = FAN_ORDER.length - i;
-            const left = i * stepX;
-            const top = i * stepY;
-            const centerLeft = 3 * stepX;
-            const centerTop = 3 * stepY;
+            const fanLeft = fanX0 + i * stepX;
+            const fanTop = fanY0 + i * stepY;
+            const spread = fanInView;
+            const target = rowOpen
+              ? { left: rowPad + i * (rowCardW + ROW_GAP), top: rowY0, width: rowCardW, height: rowCardH, x: 0, y: 0, rotate: 0 }
+              : {
+                  left: fanLeft,
+                  top: fanTop,
+                  width: cardW,
+                  height: CARD_NATIVE_H * k,
+                  x: spread ? 0 : 3 * stepX - i * stepX,
+                  y: spread ? 0 : 3 * stepY - i * stepY,
+                  rotate: spread ? 0 : (zIndexBase - 4) * 5,
+                };
             return (
               <motion.div
                 key={i}
                 className="absolute origin-center"
-                style={{ left, top, width: cardW, height: CARD_NATIVE_H * k, zIndex: zIndexBase }}
-                variants={{
-                  collapsed: {
-                    x: centerLeft - left,
-                    y: centerTop - top,
-                    rotate: (zIndexBase - 4) * 5,
-                    transition: { type: "spring", stiffness: 80, damping: 20 },
-                  },
-                  expanded: {
-                    x: 0,
-                    y: 0,
-                    rotate: 0,
-                    transition: { type: "spring", stiffness: 80, damping: 20 },
-                  },
-                }}
+                style={{ zIndex: zIndexBase }}
+                initial={false}
+                animate={target}
+                transition={{ type: "spring", stiffness: rowOpen ? 110 : 80, damping: 20, delay: rowOpen ? i * 0.03 : 0 }}
               >
-                <div className="w-full h-full overflow-hidden shadow-[0_6px_18px_rgba(0,0,0,0.14)]" style={{ borderRadius: 27.42 * k }}>
-                  <div className="origin-top-left" style={{ width: CARD_NATIVE_W, height: CARD_NATIVE_H, transform: `scale(${k})` }}>
+                <motion.div
+                  className={`w-full h-full overflow-hidden ${rowOpen ? "" : "shadow-[0_6px_18px_rgba(0,0,0,0.14)]"}`}
+                  initial={false}
+                  animate={{ borderRadius: 27.42 * (rowOpen ? rowK : k) }}
+                  transition={{ type: "spring", stiffness: rowOpen ? 110 : 80, damping: 20, delay: rowOpen ? i * 0.03 : 0 }}
+                >
+                  <motion.div
+                    className="origin-top-left"
+                    style={{ width: CARD_NATIVE_W, height: CARD_NATIVE_H }}
+                    initial={false}
+                    animate={{ scale: rowOpen ? rowK : k }}
+                    transition={{ type: "spring", stiffness: rowOpen ? 110 : 80, damping: 20, delay: rowOpen ? i * 0.03 : 0 }}
+                  >
                     <Card />
-                  </div>
-                </div>
+                  </motion.div>
+                </motion.div>
               </motion.div>
             );
           })}
-        </motion.div>
-        </div>
-
-        <div
-          ref={rowRef}
-          data-lenis-prevent
-          className="absolute inset-x-0 top-1/2 -translate-y-1/2 flex gap-4 overflow-x-auto overflow-y-hidden snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          style={{
-            paddingInline: `calc(50vw - ${rowCardW / 2}px)`,
-            opacity: rowOpen ? 1 : 0,
-            pointerEvents: rowOpen ? "auto" : "none",
-            transition: "opacity 350ms ease",
-            touchAction: "pan-x pan-y",
-          }}
-          aria-hidden={!rowOpen}
-        >
-          {FAN_ORDER.map((Card, i) => (
-            <div
-              key={i}
-              className="shrink-0 snap-center overflow-hidden shadow-[0_8px_22px_rgba(0,0,0,0.16)]"
-              style={{
-                width: rowCardW,
-                height: rowCardH,
-                borderRadius: 27.42 * rowK,
-                transform: rowOpen ? "translateY(0px)" : "translateY(24px)",
-                transition: `transform 500ms cubic-bezier(0.25, 0.46, 0.45, 0.94) ${rowOpen ? i * 45 : 0}ms`,
-              }}
-            >
-              <div className="origin-top-left" style={{ width: CARD_NATIVE_W, height: CARD_NATIVE_H, transform: `scale(${rowK})` }}>
-                <Card />
-              </div>
-            </div>
-          ))}
         </div>
       </div>
 

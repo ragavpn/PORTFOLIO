@@ -920,7 +920,7 @@ function ArchivesCompact() {
         <div id="archives-section" className="relative w-full h-[100svh]">
           <ArchivesDesktop embedded onOpenImage={(i) => setOpen(i)} onSwitchView={() => setView("rail")} />
         </div>
-        <ArchivesLightbox open={open} setOpen={setOpen} />
+        <ArchivesLightbox open={open} setOpen={setOpen} flyFromGrid />
       </>
     );
   }
@@ -1039,7 +1039,90 @@ function ArchivesRail({ open, setOpen, onSwitchView }: { open: number | null; se
   );
 }
 
-function ArchivesLightbox({ open, setOpen }: { open: number | null; setOpen: React.Dispatch<React.SetStateAction<number | null>> }) {
+type FlyRect = { top: number; left: number; width: number; height: number };
+type Fly = { src: string; from: FlyRect; to: FlyRect; dir: "in" | "out"; index: number };
+
+/** Same curve as desktop's GSAP "power4.inOut" expand. */
+const EXPAND_EASE = [0.76, 0, 0.24, 1] as const;
+
+function ArchivesLightbox({ open, setOpen, flyFromGrid = false }: { open: number | null; setOpen: React.Dispatch<React.SetStateAction<number | null>>; flyFromGrid?: boolean }) {
+  /**
+   * Canvas view: the tapped poster expands out of its grid tile into place (desktop's
+   * "uncrop" expand: the tile's box grows to the full image while a black veil lifts),
+   * then the title and text rise in underneath. Closing flies it back into its tile.
+   * The rail view and Prev/Next keep the plain dissolve.
+   */
+  const areaRef = useRef<HTMLDivElement>(null);
+  const [fly, setFly] = useState<Fly | null>(null);
+  const [imgHidden, setImgHidden] = useState(false);
+  const [metaDelay, setMetaDelay] = useState(0);
+  const lastOpen = useRef<number | null>(null);
+
+  const gridEl = (i: number) => document.getElementById(`grid-img-${i}`) as HTMLImageElement | null;
+
+  /** Where the opened image sits: contain-fit inside the image area (the same box the real <img> fills). */
+  const targetRect = (el: HTMLImageElement): FlyRect | null => {
+    const area = areaRef.current;
+    if (!area) return null;
+    const r = area.getBoundingClientRect();
+    const cs = getComputedStyle(area);
+    const pl = parseFloat(cs.paddingLeft), pr = parseFloat(cs.paddingRight);
+    const pt = parseFloat(cs.paddingTop), pb = parseFloat(cs.paddingBottom);
+    const aw = r.width - pl - pr, ah = r.height - pt - pb;
+    const aspect = (el.naturalWidth / el.naturalHeight) || 1;
+    let w = aw, h = aw / aspect;
+    if (h > ah) { h = ah; w = ah * aspect; }
+    return { top: r.top + pt + (ah - h) / 2, left: r.left + pl + (aw - w) / 2, width: w, height: h };
+  };
+  const rectOf = (el: Element): FlyRect => {
+    const r = el.getBoundingClientRect();
+    return { top: r.top, left: r.left, width: r.width, height: r.height };
+  };
+  const onScreen = (r: FlyRect) => r.width > 0 && r.top < window.innerHeight && r.top + r.height > 0 && r.left < window.innerWidth && r.left + r.width > 0;
+
+  // Opening from the canvas: fly the tile out into place
+  useLayoutEffect(() => {
+    const was = lastOpen.current;
+    lastOpen.current = open;
+    if (open === null || was !== null || !flyFromGrid) { if (open !== null && was === null) setMetaDelay(0); return; }
+    const el = gridEl(open);
+    const to = el && targetRect(el);
+    if (!el || !to) { setMetaDelay(0); return; }
+    const from = rectOf(el);
+    if (!onScreen(from)) { setMetaDelay(0); return; }
+    el.style.opacity = "0";
+    setImgHidden(true);
+    setMetaDelay(0.85);
+    setFly({ src: el.currentSrc || el.src, from, to, dir: "in", index: open });
+  }, [open, flyFromGrid]);
+
+  const requestClose = useCallback(() => {
+    if (open === null) return;
+    const el = flyFromGrid ? gridEl(open) : null;
+    const from = el && targetRect(el);
+    if (el && from) {
+      const to = rectOf(el);
+      if (onScreen(to)) {
+        el.style.opacity = "0";
+        setFly({ src: el.currentSrc || el.src, from, to, dir: "out", index: open });
+      }
+    }
+    setOpen(null);
+  }, [open, flyFromGrid, setOpen]);
+
+  const onFlyDone = () => {
+    if (!fly) return;
+    if (fly.dir === "in") {
+      setImgHidden(false);
+      setFly(null);
+    } else {
+      // Back in its tile: reveal the (dimmed) tile and let the bright clone fade off it, like desktop
+      const el = gridEl(fly.index);
+      if (el) el.style.opacity = "1";
+      setFly((f) => (f ? { ...f, index: -1 } : f));
+    }
+  };
+
   // Lock page scroll while the lightbox is open
   const locked = open !== null;
   useEffect(() => {
@@ -1049,7 +1132,7 @@ function ArchivesLightbox({ open, setOpen }: { open: number | null; setOpen: Rea
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(null);
+      if (e.key === "Escape") requestClose();
       if (e.key === "ArrowRight") setOpen((o) => (o === null ? o : (o + 1) % IMAGES.length));
       if (e.key === "ArrowLeft") setOpen((o) => (o === null ? o : (o - 1 + IMAGES.length) % IMAGES.length));
     };
@@ -1059,7 +1142,7 @@ function ArchivesLightbox({ open, setOpen }: { open: number | null; setOpen: Rea
       lenis?.start();
       window.removeEventListener("keydown", onKey);
     };
-  }, [locked, open]);
+  }, [locked, open, requestClose]);
 
   // Swipe left/right inside the lightbox
   const touchStartX = useRef<number | null>(null);
@@ -1069,12 +1152,36 @@ function ArchivesLightbox({ open, setOpen }: { open: number | null; setOpen: Rea
     const dx = e.changedTouches[0].clientX - touchStartX.current;
     touchStartX.current = null;
     if (Math.abs(dx) < 50) return;
+    setMetaDelay(0);
     setOpen((o) => (o === null ? o : (o + (dx < 0 ? 1 : -1) + IMAGES.length) % IMAGES.length));
   };
+  const step = (d: number) => { if (open === null) return; setMetaDelay(0); setOpen((open + d + IMAGES.length) % IMAGES.length); };
 
   const pad = (n: number) => String(n).padStart(2, "0");
   return (
     <>
+      {/* Flying tile (open: grid → place, close: place → grid) */}
+      {fly && (
+        <motion.div
+          key={`fly-${fly.dir}-${fly.index}`}
+          className="fixed z-[200001] overflow-hidden pointer-events-none"
+          initial={fly.index === -1 ? { ...fly.to, opacity: 1 } : { ...fly.from, opacity: 1 }}
+          animate={fly.index === -1 ? { ...fly.to, opacity: 0 } : { ...fly.to, opacity: 1 }}
+          transition={fly.index === -1 ? { duration: 0.5, ease: "easeOut" } : { duration: 1, ease: EXPAND_EASE }}
+          onAnimationComplete={() => (fly.index === -1 ? setFly(null) : onFlyDone())}
+        >
+          <img src={fly.src} alt="" className="absolute inset-0 w-full h-full object-cover" />
+          {fly.dir === "in" && (
+            <motion.div
+              className="absolute inset-0 bg-black"
+              initial={{ opacity: 0.7 }}
+              animate={{ opacity: 0 }}
+              transition={{ duration: 0.6, ease: "easeOut" }}
+            />
+          )}
+        </motion.div>
+      )}
+
       {/* Lightbox */}
       <AnimatePresence>
       {open !== null && (
@@ -1082,7 +1189,7 @@ function ArchivesLightbox({ open, setOpen }: { open: number | null; setOpen: Rea
           key="archives-lightbox"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
+          exit={{ opacity: 0, transition: { duration: flyFromGrid ? 0.8 : 0.45, ease: [0.25, 0.46, 0.45, 0.94] } }}
           transition={{ duration: 0.45, ease: [0.25, 0.46, 0.45, 0.94] }}
           className="fixed inset-0 z-[200000] bg-[#090909]/[0.97] flex flex-col"
           onTouchStart={onLightboxTouchStart}
@@ -1097,13 +1204,13 @@ function ArchivesLightbox({ open, setOpen }: { open: number | null; setOpen: Rea
             <button
               type="button"
               aria-label="Close"
-              onClick={() => setOpen(null)}
+              onClick={requestClose}
               className="size-11 rounded-full bg-white/10 flex items-center justify-center text-white text-[20px] leading-none"
             >
               ✕
             </button>
           </div>
-          <div className="flex-1 min-h-0 flex items-center justify-center px-5 sm:px-10 py-4" onClick={() => setOpen(null)}>
+          <div ref={areaRef} className="relative flex-1 min-h-0 px-5 sm:px-10 py-4" onClick={requestClose}>
             <AnimatePresence mode="wait" initial={false}>
               <motion.img
                 key={open}
@@ -1113,12 +1220,18 @@ function ArchivesLightbox({ open, setOpen }: { open: number | null; setOpen: Rea
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.985 }}
                 transition={{ duration: 0.35, ease: [0.25, 0.46, 0.45, 0.94] }}
-                className="max-w-full max-h-full object-contain rounded-[4px]"
-                onClick={(e) => e.stopPropagation()}
+                className="block w-full h-full object-contain"
+                style={{ visibility: imgHidden ? "hidden" : "visible" }}
               />
             </AnimatePresence>
           </div>
-          <motion.div key={`meta-${open}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }} className="px-5 sm:px-10 pb-8 sm:pb-10 text-white">
+          <motion.div
+            key={`meta-${open}-${metaDelay}`}
+            initial={{ opacity: 0, y: metaDelay ? 24 : 0 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: metaDelay ? 0.6 : 0.4, delay: metaDelay, ease: [0.25, 0.46, 0.45, 0.94] }}
+            className="px-5 sm:px-10 pb-8 sm:pb-10 text-white"
+          >
             <h3 className="font-['Inter_Display',sans-serif] font-medium text-[26px] sm:text-[34px] leading-[1] tracking-[-0.04em] m-0">
               {METADATA[open]?.title}
             </h3>
@@ -1126,8 +1239,8 @@ function ArchivesLightbox({ open, setOpen }: { open: number | null; setOpen: Rea
               {METADATA[open]?.desc}
             </p>
             <div className="flex gap-3 mt-5">
-              <button type="button" onClick={() => setOpen((open - 1 + IMAGES.length) % IMAGES.length)} className="h-11 px-5 rounded-full border border-white/20 text-[14px] active:bg-white/10">Prev</button>
-              <button type="button" onClick={() => setOpen((open + 1) % IMAGES.length)} className="h-11 px-5 rounded-full border border-white/20 text-[14px] active:bg-white/10">Next</button>
+              <button type="button" onClick={() => step(-1)} className="h-11 px-5 rounded-full border border-white/20 text-[14px] active:bg-white/10">Prev</button>
+              <button type="button" onClick={() => step(1)} className="h-11 px-5 rounded-full border border-white/20 text-[14px] active:bg-white/10">Next</button>
             </div>
           </motion.div>
         </motion.div>
