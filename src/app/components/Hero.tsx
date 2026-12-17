@@ -187,6 +187,33 @@ export function Hero() {
         )}
       </div>
 
+      {/* ── Compact: thin bobbing down-arrow at the bottom of the hero (scroll hint) ── */}
+      {compact && (
+        <button
+          type="button"
+          aria-label="Scroll down"
+          onClick={() => {
+            const next = document.getElementById("about-section");
+            if (!next) return;
+            const y = next.getBoundingClientRect().top + window.scrollY;
+            const lenis = (window as any).lenis;
+            if (lenis) lenis.scrollTo(y, { duration: 1.2 });
+            else window.scrollTo({ top: y, behavior: "smooth" });
+          }}
+          className={`absolute left-1/2 -translate-x-1/2 bottom-[max(20px,3svh)] z-30 p-3 ${baseTransition}`}
+          style={{
+            opacity: revealed ? 1 : 0,
+            transitionDuration: "800ms",
+            transitionDelay: revealed ? "1800ms" : "0ms",
+          }}
+        >
+          <style>{`@keyframes heroBob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(5px); } }`}</style>
+          <svg viewBox="0 0 16 16" className="size-[22px]" fill="none" style={{ animation: "heroBob 1.8s ease-in-out infinite" }}>
+            <path d="M8 2.5v11M3.5 9L8 13.5 12.5 9" stroke="black" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+      )}
+
       {/* ── Hero image (Desktop: absolute positioned) ── */}
       <div
         className={`${D} absolute right-[2%] xl:right-[5%] top-[30%] w-[clamp(100px,25vw,360px)] z-30 overflow-hidden rounded-2xl ${baseTransition}`}

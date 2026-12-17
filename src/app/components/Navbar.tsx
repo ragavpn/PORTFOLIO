@@ -300,7 +300,7 @@ export function Navbar() {
 
               {/* Body: two-column layout matching Figma */}
               {/* Left col: "(Links)" label at ~49px, links list at ~41.8% from panel left */}
-              <div className={`flex-1 w-full relative ${compact ? "pt-6 overflow-hidden" : "pt-[82px] overflow-y-auto"}`} data-lenis-prevent="true">
+              <div className={`flex-1 w-full relative ${compact ? "overflow-hidden flex flex-col justify-center" : "pt-[82px] overflow-y-auto"}`} data-lenis-prevent="true">
 
                 {/* Left sidebar label */}
                 <div className={`flex items-start gap-[4px] ${compact ? "px-5 sm:px-8 mb-2" : "absolute left-[49px] top-[100px]"}`}>
@@ -313,7 +313,7 @@ export function Navbar() {
                 </div>
 
                 {/* Links column — Uses normal document flow natively forcing scrolling logic instead of strict overlapping boundaries */}
-                <div className={`w-full flex flex-col ${compact ? "px-5 sm:px-8 pb-2" : "pb-8 pl-[41%] pr-[44px]"}`}>
+                <div className={`w-full flex flex-col ${compact ? "px-5 sm:px-8" : "pb-8 pl-[41%] pr-[44px]"}`}>
                   {menuLinks.map((link, idx) => (
                     <motion.div
                       key={link.num}

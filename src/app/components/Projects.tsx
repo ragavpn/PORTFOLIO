@@ -252,7 +252,7 @@ export function Projects() {
   return (
     <section id="projects-section"
       ref={containerRef}
-      className={`relative w-full bg-[#090909] px-5 sm:px-12 md:px-24 flex justify-center overflow-hidden min-h-screen ${noHover ? "py-24" : "py-32"}`}
+      className={`relative w-full bg-[#090909] px-5 sm:px-12 md:px-24 flex justify-center overflow-hidden min-h-screen ${noHover ? "pt-14 pb-24" : "py-32"}`}
       style={{ willChange: "transform" }} // Add hardware accelerate layout safety
       onMouseMove={handleMouseMove}
       onMouseLeave={() => { if (!noHover) setHoveredIndex(null); }}
@@ -306,7 +306,7 @@ export function Projects() {
 
       <div className="w-full max-w-[1694px] mx-auto flex flex-col relative z-10 transition-all duration-700 ease-in-out">
         {/* Header */}
-        <div className={`flex text-white pb-0 ${noHover ? "flex-col items-center gap-4 sm:gap-5" : "justify-between flex-col md:flex-row items-start md:items-center gap-8 md:gap-0"}`}>
+        <div className={`flex text-white pb-0 ${noHover ? "flex-col items-center gap-6 sm:gap-7" : "justify-between flex-col md:flex-row items-start md:items-center gap-8 md:gap-0"}`}>
           {/* Compact: heading centred on its own line at section-heading size; pills + Explore All below */}
           <div className={`font-['Inter_Display',sans-serif] font-medium opacity-70 leading-[0.87] ${noHover ? "text-[clamp(34px,9vw,64px)] tracking-[-0.06em] text-center" : "text-[clamp(20px,2vw,30px)] tracking-[-1.8px]"}`}>
             <AnimatePresence mode="popLayout" initial={false}>
