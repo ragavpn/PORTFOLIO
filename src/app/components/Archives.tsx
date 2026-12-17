@@ -185,7 +185,8 @@ function ArchivesDesktop({ embedded = false, onOpenImage, onSwitchView }: Archiv
       
       const primaryColor = "#2C1B14";
       const accentColor = "#A64B23";
-      const muteColor = "#D9C4AA";
+      // On the light mobile circle the desktop mute tint is near-invisible, so use a darker one there
+      const muteColor = embedded ? "#8C8274" : "#D9C4AA";
 
       if (!soundEnabled && currentAmplitude < 0.01) {
         ctx.fillStyle = muteColor;
@@ -213,7 +214,7 @@ function ArchivesDesktop({ embedded = false, onOpenImage, onSwitchView }: Archiv
     animateWave();
 
     return () => cancelAnimationFrame(animationId);
-  }, [soundEnabled]);
+  }, [soundEnabled, embedded]);
 
   /**
    * Viewport Intersection Observer for Dimming Logic.
@@ -761,6 +762,16 @@ function ArchivesDesktop({ embedded = false, onOpenImage, onSwitchView }: Archiv
             <svg viewBox="0 0 16 16" className="size-[15px]" fill="none" style={{ animation: "archivesBob 1.8s ease-in-out infinite" }}>
               <path d="M8 2.5v11M3.5 9L8 13.5 12.5 9" stroke="black" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
+          </button>
+          {/* Sound toggle — same light circle as the arrow, sitting just to its right */}
+          <button
+            type="button"
+            aria-label={soundEnabled ? "Turn sound off" : "Turn sound on"}
+            aria-pressed={soundEnabled}
+            onClick={() => setSoundEnabled(prev => !prev)}
+            className="absolute left-[calc(50%+28px)] bottom-[88px] z-[9999] size-10 rounded-full bg-[#e9e7e1]/90 flex items-center justify-center shadow-[0_2px_10px_rgba(0,0,0,0.25)]"
+          >
+            <canvas ref={canvasRef} className="archives-sound-wave-canvas" width="32" height="16" style={{ width: 26, height: 13 }}></canvas>
           </button>
         </>
       )}
