@@ -3,6 +3,7 @@ import gsap from "gsap";
 import { Draggable } from "gsap/all";
 import "../../styles/archives.css";
 import { useLayoutMode } from "../hooks/useLayoutMode";
+import { motion, AnimatePresence } from "motion/react";
 
 import imgRectangle1 from "../../assets/44d8ca679124c7e912ca3d6f45c90cd43b0fbe05.png";
 import imgRectangle2 from "../../assets/b7c375cdb058365a733d1bf277a83c66452cd437.png";
@@ -348,10 +349,8 @@ function ArchivesDesktop({ embedded = false, onOpenImage, onSwitchView }: Archiv
      * canvas only pans sideways and vertical swipes scroll the page natively. At ZOOM IN
      * it pans freely and hands vertical swipes to the page once it hits the grid edge.
      */
-    const horizontalOnly = embedded && scaledH <= vh;
-    if (embedded && sectionRef.current) {
-      sectionRef.current.style.touchAction = horizontalOnly ? "pan-y" : "none";
-    }
+    const horizontalOnly = false; // free x,y panning at every zoom level (scroll-past = edge hand-off + down arrow)
+    if (embedded && sectionRef.current) sectionRef.current.style.touchAction = "none";
     draggableInstance.current = Draggable.create(canvasWrapperRef.current, {
       type: horizontalOnly ? "x" : "x,y",
       allowNativeTouchScrolling: horizontalOnly,
@@ -739,7 +738,30 @@ function ArchivesDesktop({ embedded = false, onOpenImage, onSwitchView }: Archiv
 
 
   return (
-    <section ref={sectionRef} id={embedded ? undefined : "archives-section"} className={`relative w-full bg-[#090909] overflow-hidden flex items-center justify-center select-none ${embedded ? "h-full" : "h-screen"}`} style={embedded ? { touchAction: "pan-y" } : undefined} onTouchStart={embedded ? onPinchStart : undefined} onTouchMove={embedded ? onPinchMove : undefined} onTouchEnd={embedded ? onPinchEnd : undefined}>
+    <section ref={sectionRef} id={embedded ? undefined : "archives-section"} className={`relative w-full bg-[#090909] overflow-hidden flex items-center justify-center select-none ${embedded ? "h-full" : "h-screen"}`} style={embedded ? { touchAction: "none" } : undefined} onTouchStart={embedded ? onPinchStart : undefined} onTouchMove={embedded ? onPinchMove : undefined} onTouchEnd={embedded ? onPinchEnd : undefined}>
+      {embedded && (
+        <>
+          {/* Gentle bobbing arrow — jumps to the next section (Travel snapshots) */}
+          <style>{`@keyframes archivesBob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(4px); } }`}</style>
+          <button
+            type="button"
+            aria-label="Scroll to next section"
+            onClick={() => {
+              const next = document.getElementById("journal-section");
+              if (!next) return;
+              const y = next.getBoundingClientRect().top + window.scrollY;
+              const lenis = (window as any).lenis;
+              if (lenis) lenis.scrollTo(y, { duration: 1.4 });
+              window.scrollTo({ top: y, behavior: "smooth" });
+            }}
+            className="absolute left-1/2 -translate-x-1/2 bottom-[88px] z-[9999] size-10 rounded-full bg-[#e9e7e1]/90 flex items-center justify-center shadow-[0_2px_10px_rgba(0,0,0,0.25)]"
+          >
+            <svg viewBox="0 0 16 16" className="size-[15px]" fill="none" style={{ animation: "archivesBob 1.8s ease-in-out infinite" }}>
+              <path d="M8 2.5v11M3.5 9L8 13.5 12.5 9" stroke="black" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        </>
+      )}
       {embedded && (
         <button
           type="button"
@@ -1041,8 +1063,14 @@ function ArchivesLightbox({ open, setOpen }: { open: number | null; setOpen: Rea
   return (
     <>
       {/* Lightbox */}
+      <AnimatePresence>
       {open !== null && (
-        <div
+        <motion.div
+          key="archives-lightbox"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.45, ease: [0.25, 0.46, 0.45, 0.94] }}
           className="fixed inset-0 z-[200000] bg-[#090909]/[0.97] flex flex-col"
           onTouchStart={onLightboxTouchStart}
           onTouchEnd={onLightboxTouchEnd}
@@ -1063,14 +1091,21 @@ function ArchivesLightbox({ open, setOpen }: { open: number | null; setOpen: Rea
             </button>
           </div>
           <div className="flex-1 min-h-0 flex items-center justify-center px-5 sm:px-10 py-4" onClick={() => setOpen(null)}>
-            <img
-              src={IMAGES[open]}
-              alt={METADATA[open]?.title}
-              className="max-w-full max-h-full object-contain rounded-[4px]"
-              onClick={(e) => e.stopPropagation()}
-            />
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.img
+                key={open}
+                src={IMAGES[open]}
+                alt={METADATA[open]?.title}
+                initial={{ opacity: 0, scale: 0.985 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.985 }}
+                transition={{ duration: 0.35, ease: [0.25, 0.46, 0.45, 0.94] }}
+                className="max-w-full max-h-full object-contain rounded-[4px]"
+                onClick={(e) => e.stopPropagation()}
+              />
+            </AnimatePresence>
           </div>
-          <div className="px-5 sm:px-10 pb-8 sm:pb-10 text-white">
+          <motion.div key={`meta-${open}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }} className="px-5 sm:px-10 pb-8 sm:pb-10 text-white">
             <h3 className="font-['Inter_Display',sans-serif] font-medium text-[26px] sm:text-[34px] leading-[1] tracking-[-0.04em] m-0">
               {METADATA[open]?.title}
             </h3>
@@ -1081,9 +1116,10 @@ function ArchivesLightbox({ open, setOpen }: { open: number | null; setOpen: Rea
               <button type="button" onClick={() => setOpen((open - 1 + IMAGES.length) % IMAGES.length)} className="h-11 px-5 rounded-full border border-white/20 text-[14px] active:bg-white/10">Prev</button>
               <button type="button" onClick={() => setOpen((open + 1) % IMAGES.length)} className="h-11 px-5 rounded-full border border-white/20 text-[14px] active:bg-white/10">Next</button>
             </div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </>
   );
 }

@@ -847,17 +847,22 @@ export function Art() {
   return compact ? <ArtCompact /> : <ArtDesktop />;
 }
 
-const PAINTING_CARDS = [Frame17, Frame14, Frame12, Frame6, Frame4, Frame8, Frame10];
+/** Top-left → bottom-right, same order as the desktop diagonal. */
+const FAN_ORDER = [Frame17, Frame14, Frame12, Frame6, Frame4, Frame8, Frame10];
 const CARD_NATIVE_W = 400.327;
 const CARD_NATIVE_H = 490.812;
 
 function ArtCompact() {
   const trailZoneRef = useRef<HTMLDivElement>(null);
   const trailLayerRef = useRef<HTMLDivElement>(null);
-  const [cardW, setCardW] = useState(260);
+  const [cardW, setCardW] = useState(130);
+  const [fanBox, setFanBox] = useState(358);
 
   useLayoutEffect(() => {
-    const onResize = () => setCardW(Math.min(window.innerWidth * 0.64, 320));
+    const onResize = () => {
+      setCardW(Math.min(window.innerWidth * 0.34, 190));
+      setFanBox(window.innerWidth - 32);
+    };
     onResize();
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
@@ -908,6 +913,11 @@ function ArtCompact() {
   }, []);
 
   const k = cardW / CARD_NATIVE_W;
+  /** Diagonal fan geometry (desktop steps 320px right / 160px down per card). */
+  const fanW = Math.min(fanBox, 900);
+  const stepX = (fanW - cardW) / 6;
+  const stepY = stepX * 0.62;
+  const fanH = CARD_NATIVE_H * k + 6 * stepY;
   const serif = "font-['Instrument_Serif',serif] opacity-50 tracking-[-0.03em]";
   const script = "font-['Sloop_Script',cursive] text-[1.06em]";
 
@@ -931,31 +941,50 @@ function ArtCompact() {
         </p>
       </div>
 
-      {/* Paintings rail */}
+      {/* Paintings — same "cards expand" deck as desktop: a stacked, fanned pile that
+          deals out along a diagonal when it scrolls into view (and re-stacks when it leaves). */}
       <motion.div
+        className="relative z-10 mt-10 sm:mt-14 mx-auto"
+        style={{ width: fanW, height: fanH }}
         initial="collapsed"
         whileInView="expanded"
-        viewport={{ once: false, amount: 0.6 }}
-        className="relative z-10 mt-10 sm:mt-14 flex gap-5 overflow-x-auto snap-x snap-mandatory py-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        style={{ paddingLeft: `calc(50% - ${cardW / 2}px)`, paddingRight: `calc(50% - ${cardW / 2}px)` }}
+        viewport={{ once: false, amount: 0.5 }}
       >
-        {PAINTING_CARDS.map((Card, i) => (
-          /* Same "cards expand" idea as desktop: the deck starts stacked & fanned on the
-             first card, then deals out along the rail whenever it scrolls into view. */
-          <motion.div
-            key={i}
-            className="snap-center shrink-0 rounded-[18px] shadow-[0_10px_30px_rgba(0,0,0,0.12)] relative"
-            style={{ width: cardW, height: CARD_NATIVE_H * k, zIndex: PAINTING_CARDS.length - i }}
-            variants={{
-              collapsed: { x: -i * (cardW + 20) + i * 4, y: i * 3, rotate: i * 4 - 2, transition: { type: "spring", stiffness: 80, damping: 20 } },
-              expanded: { x: 0, y: 0, rotate: i % 2 ? 1.5 : -1.5, transition: { type: "spring", stiffness: 70, damping: 16, delay: 0.15 + i * 0.06 } },
-            }}
-          >
-            <div className="origin-top-left rounded-[27.42px] overflow-hidden" style={{ width: CARD_NATIVE_W, height: CARD_NATIVE_H, transform: `scale(${k})` }}>
-              <Card />
-            </div>
-          </motion.div>
-        ))}
+        {FAN_ORDER.map((Card, i) => {
+          // i = 0 is the top-left card (top of the pile), matching desktop's z-order
+          const zIndexBase = FAN_ORDER.length - i;
+          const left = i * stepX;
+          const top = i * stepY;
+          const centerLeft = 3 * stepX;
+          const centerTop = 3 * stepY;
+          return (
+            <motion.div
+              key={i}
+              className="absolute origin-center"
+              style={{ left, top, width: cardW, height: CARD_NATIVE_H * k, zIndex: zIndexBase }}
+              variants={{
+                collapsed: {
+                  x: centerLeft - left,
+                  y: centerTop - top,
+                  rotate: (zIndexBase - 4) * 5,
+                  transition: { type: "spring", stiffness: 80, damping: 20 },
+                },
+                expanded: {
+                  x: 0,
+                  y: 0,
+                  rotate: 0,
+                  transition: { type: "spring", stiffness: 80, damping: 20 },
+                },
+              }}
+            >
+              <div className="w-full h-full overflow-hidden shadow-[0_6px_18px_rgba(0,0,0,0.14)]" style={{ borderRadius: 27.42 * k }}>
+                <div className="origin-top-left" style={{ width: CARD_NATIVE_W, height: CARD_NATIVE_H, transform: `scale(${k})` }}>
+                  <Card />
+                </div>
+              </div>
+            </motion.div>
+          );
+        })}
       </motion.div>
 
       {/* Sticker collage that sits above the contact card */}

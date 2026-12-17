@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import path from 'path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
+import { imageOptimizer } from './image-optimizer'
 
 
 function figmaAssetResolver() {
@@ -19,6 +20,8 @@ function figmaAssetResolver() {
 export default defineConfig({
   plugins: [
     figmaAssetResolver(),
+    // Production-only: emit imported PNG/JPGs as resized WebP (sources untouched)
+    imageOptimizer(),
     // The React and Tailwind plugins are both required for Make, even if
     // Tailwind is not being actively used – do not remove them
     react(),
