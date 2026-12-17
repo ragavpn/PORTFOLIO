@@ -580,14 +580,6 @@ export function Songs() {
                   <svg width="120" height="120" viewBox="0 0 24 24" fill="#c80f0f"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" /></svg>
                 )}
               </button>
-              <div className="absolute left-[664px] top-[470px] flex text-white w-[250px] z-20 mx-[25px] pointer-events-none">
-                <span className="font-['Inter'] font-semibold text-[34px] leading-[0.85] mt-1 mr-[12px] shrink-0 tabular-nums">
-                  {activeSong.id.toString().padStart(2, "0")}.
-                </span>
-                <div className="font-['Inter'] font-medium text-[46px] leading-[0.96] break-words uppercase">
-                  {activeSong.title}
-                </div>
-              </div>
               <div
                 className="absolute -translate-x-1/2 -translate-y-1/2 z-20 p-[30px]"
                 style={{ left: `${dotX}px`, top: `${dotY}px`, touchAction: "none" }}
@@ -634,7 +626,7 @@ export function Songs() {
           </div>
           <div
             data-lenis-prevent="true"
-            className="flex flex-col gap-[2px] max-h-[min(440px,56svh)] overflow-y-auto overscroll-contain -mx-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex flex-col gap-[2px] max-h-[min(440px,56svh)] overflow-y-auto overscroll-auto -mx-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             style={{ maskImage: "linear-gradient(to bottom, black 88%, transparent)", WebkitMaskImage: "linear-gradient(to bottom, black 88%, transparent)" }}
           >
             {songsData.map((song, i) => {

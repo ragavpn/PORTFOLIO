@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
 import { motion, useAnimationFrame, useMotionValue, useTransform, wrap } from "motion/react";
+import { useLayoutMode } from "../hooks/useLayoutMode";
 
 // Import SVGs
 import imgFigma from "../../assets/tech-icons/figma.svg";
@@ -77,6 +78,7 @@ const TECH_STACK: TechStackItem[] = [
  * @returns {JSX.Element} Fluid infinite scrolling marquee banner.
  */
 export function TechMarquee() {
+  const { compact } = useLayoutMode();
   const [isHovered, setIsHovered] = useState(false);
   const baseX = useMotionValue(0);
 
@@ -104,7 +106,7 @@ export function TechMarquee() {
   const sequence = [...TECH_STACK, ...TECH_STACK];
 
   return (
-    <div className="w-full relative py-[70px] flex flex-col justify-center items-center overflow-hidden">
+    <div className={`w-full relative flex flex-col justify-center items-center overflow-hidden ${compact ? "py-[36px]" : "py-[70px]"}`}>
       
       {/* Container wrapper ensuring full-bleed width with no scrollbars */}
       <div 
@@ -115,17 +117,17 @@ export function TechMarquee() {
         
         {/* The literal motion scroll conveyor belt. */}
         <motion.div 
-          className="flex items-center gap-[40px] px-[20px] w-max whitespace-nowrap"
+          className={`flex items-center w-max whitespace-nowrap ${compact ? "gap-[18px] px-[9px]" : "gap-[40px] px-[20px]"}`}
           style={{ x }}
         >
           {sequence.map((tech, idx) => (
             <div 
               key={idx} 
-              className="flex flex-col gap-[6px] items-center shrink-0 w-[91px]"
+              className={`flex flex-col items-center shrink-0 ${compact ? "gap-[2px] w-[50px]" : "gap-[6px] w-[91px]"}`}
             >
               {/* Box Element matching node 770:2878 exactly */}
               <div 
-                className="border-[0.6px] border-solid border-white/40 flex items-center justify-center p-[20px] rounded-[13px] size-[90px] bg-transparent overflow-hidden"
+                className={`border-[0.6px] border-solid border-white/40 flex items-center justify-center bg-transparent overflow-hidden ${compact ? "p-[11px] rounded-[9px] size-[48px]" : "p-[20px] rounded-[13px] size-[90px]"}`}
               >
                 <div className="relative shrink-0 w-full h-full flex justify-center items-center">
                   <img 
@@ -137,7 +139,7 @@ export function TechMarquee() {
               </div>
               
               {/* Title Text */}
-              <p className="font-['Inter_Display',sans-serif] leading-tight mt-1 not-italic shrink-0 text-[18px] text-center text-white tracking-[-0.54px] overflow-visible pb-1">
+              <p className={`font-['Inter_Display',sans-serif] leading-tight mt-1 not-italic shrink-0 text-center text-white overflow-visible pb-1 ${compact ? "text-[10px] tracking-[-0.2px]" : "text-[18px] tracking-[-0.54px]"}`}>
                 {tech.name}
               </p>
             </div>
@@ -145,8 +147,8 @@ export function TechMarquee() {
         </motion.div>
 
         {/* CSS Portal Overlays for the fade illusion */}
-        <div className="absolute left-0 top-0 h-full w-[150px] md:w-[377px] bg-gradient-to-r from-[#090909] to-transparent pointer-events-none z-10" />
-        <div className="absolute right-0 top-0 h-full w-[150px] md:w-[377px] bg-gradient-to-l from-[#090909] to-transparent pointer-events-none z-10" />
+        <div className="absolute left-0 top-0 h-full w-[70px] sm:w-[150px] md:w-[377px] bg-gradient-to-r from-[#090909] to-transparent pointer-events-none z-10" />
+        <div className="absolute right-0 top-0 h-full w-[70px] sm:w-[150px] md:w-[377px] bg-gradient-to-l from-[#090909] to-transparent pointer-events-none z-10" />
       </div>
     </div>
   );

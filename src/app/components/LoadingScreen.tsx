@@ -11,15 +11,17 @@ import { motion, AnimatePresence } from "motion/react";
  * @param {number} duration - Easing cubic timeline scale spanning the transition velocity in milliseconds.
  * @param {number} delay - Pre-offset throttle dictating stagger starts on the X-axis for each explicit block.
  */
-function SlotColumn({ targetValue, max, duration, delay = 0 }: { targetValue: number; max: number; duration: number; delay?: number }) {
+function SlotColumn({ targetValue, max, duration, delay = 0, k = 1 }: { targetValue: number; max: number; duration: number; delay?: number; k?: number }) {
   const arr = Array.from({ length: max + 1 });
+  const W = 50 * k;
+  const H = 82 * k;
   return (
     <div
       style={{
         position: "relative",
         display: "inline-block",
-        width: "50px",
-        height: "82px",
+        width: `${W}px`,
+        height: `${H}px`,
         overflow: "hidden",
         fontFeatureSettings: '"tnum"',
       }}
@@ -29,13 +31,13 @@ function SlotColumn({ targetValue, max, duration, delay = 0 }: { targetValue: nu
           display: "flex",
           flexDirection: "column",
           // The CSS handles spinning automatically!
-          transform: `translateY(-${targetValue * 82}px)`,
+          transform: `translateY(-${targetValue * H}px)`,
           transition: `transform ${duration}ms cubic-bezier(0.65, 0, 0.35, 1) ${delay}ms`,
           willChange: "transform",
         }}
       >
         {arr.map((_, i) => (
-          <div key={i} style={{ height: "82px", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+          <div key={i} style={{ height: `${H}px`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
             {i % 10}
           </div>
         ))}
@@ -66,6 +68,8 @@ export function LoadingScreen() {
   const hasRun = useRef(false);
   /** Phones: line the wordmark up with the mobile navbar logo. */
   const small = typeof window !== "undefined" && window.innerWidth < 640;
+  /** Keep desktop's wordmark:counter ratio (25px : 80px) — phones use an 18px wordmark. */
+  const K = small ? 18 / 25 : 1;
 
   const isFirstVisit = !sessionStorage.getItem("portfolio_visited");
   const counterDuration = isFirstVisit ? 5000 : 2500;
@@ -220,9 +224,9 @@ export function LoadingScreen() {
               right: small ? 24 : 44,
               zIndex: 999999,
               fontFamily: "'Inter Display', 'Inter', sans-serif",
-              fontSize: 80,
+              fontSize: 80 * K,
               fontWeight: 400,
-              letterSpacing: "-4px",
+              letterSpacing: `${-4 * K}px`,
               color: "#fffcf3",
               lineHeight: 1,
               display: "flex",
@@ -235,10 +239,11 @@ export function LoadingScreen() {
               targetValue={count / 100} 
               max={1} 
               duration={count > 0 ? counterDuration / 2 : 0} 
-              delay={count > 0 ? counterDuration / 2 : 0} 
+              delay={count > 0 ? counterDuration / 2 : 0}
+              k={K}
             />
-            <SlotColumn targetValue={count / 10} max={10} duration={count > 0 ? counterDuration : 0} />
-            <SlotColumn targetValue={count} max={100} duration={count > 0 ? counterDuration : 0} />
+            <SlotColumn targetValue={count / 10} max={10} duration={count > 0 ? counterDuration : 0} k={K} />
+            <SlotColumn targetValue={count} max={100} duration={count > 0 ? counterDuration : 0} k={K} />
           </motion.div>
         )}
       </AnimatePresence>

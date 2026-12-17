@@ -90,7 +90,12 @@ type ArchivesCanvasProps = {
 };
 
 function ArchivesDesktop({ embedded = false, onOpenImage, onSwitchView }: ArchivesCanvasProps = {}) {
-  const startZoomOut = false; // always open at the NORMAL (60%) zoom
+  /**
+   * Touch/compact canvas uses three levels tuned for small screens:
+   *   ZOOM OUT = whole grid fits (desktop "FIT"), NORMAL = 30%, ZOOM IN = 60%.
+   */
+  const startZoomOut = embedded;
+  const MODES = embedded ? ["ZOOM_OUT", "NORMAL", "ZOOM_IN"] : ["ZOOM_OUT", "NORMAL", "ZOOM_IN", "FIT"];
   const canvasWrapperRef = useRef<HTMLDivElement>(null);
   const splitLeftRef = useRef<HTMLDivElement>(null);
   const splitRightRef = useRef<HTMLDivElement>(null);
@@ -103,7 +108,7 @@ function ArchivesDesktop({ embedded = false, onOpenImage, onSwitchView }: Archiv
   const controlsContainerRef = useRef<HTMLDivElement>(null);
 
   const [soundEnabled, setSoundEnabled] = useState(false);
-  const [zoomMode, setZoomMode] = useState(startZoomOut ? "ZOOM_OUT" : "NORMAL"); // User preference
+  const [zoomMode, setZoomMode] = useState("NORMAL"); // User preference
   const [activeImageIndex, setActiveImageIndex] = useState<number | null>(null);
   const [isZoomClosing, setIsZoomClosing] = useState(false);
   
@@ -278,13 +283,14 @@ function ArchivesDesktop({ embedded = false, onOpenImage, onSwitchView }: Archiv
       transformOrigin: "0 0" 
     });
 
-    if (percentageRef.current) percentageRef.current.textContent = `${Math.round(initialZoom * 100)}%`;
-    gsap.set(controlsContainerRef.current, { 
-      left: "50%", 
-      xPercent: -50, 
-      scale: embedded ? Math.min(1.2, (vw - 24) / 600) : 1.2,
-      transformOrigin: "bottom center"
-    });
+    if (!embedded) {
+      gsap.set(controlsContainerRef.current, { 
+        left: "50%", 
+        xPercent: -50, 
+        scale: 1.2,
+        transformOrigin: "bottom center"
+      });
+    }
 
     initDraggable(initW, initH, initialZoom, initialGap);
 
@@ -337,8 +343,24 @@ function ArchivesDesktop({ embedded = false, onOpenImage, onSwitchView }: Archiv
       minY = vh - scaledH - 100;
     }
 
+    /**
+     * Touch scroll-past: when the grid fits vertically (ZOOM OUT / NORMAL on touch), the
+     * canvas only pans sideways and vertical swipes scroll the page natively. At ZOOM IN
+     * it pans freely and hands vertical swipes to the page once it hits the grid edge.
+     */
+    const horizontalOnly = embedded && scaledH <= vh;
+    if (embedded && sectionRef.current) {
+      sectionRef.current.style.touchAction = horizontalOnly ? "pan-y" : "none";
+    }
     draggableInstance.current = Draggable.create(canvasWrapperRef.current, {
-      type: "x,y",
+      type: horizontalOnly ? "x" : "x,y",
+      allowNativeTouchScrolling: horizontalOnly,
+      onClick: function(e: any) {
+        // Touch: Draggable swallows the synthetic click, so open the tapped poster here
+        if (!embedded) return;
+        const hit = (e?.target as HTMLElement | null)?.closest?.('[id^="grid-container-"]') as HTMLElement | null;
+        if (hit) enterZoomMode(parseInt(hit.id.replace("grid-container-", ""), 10));
+      },
       bounds: { minX, maxX, minY, maxY },
       edgeResistance: 0.8,
       zIndexBoost: false,
@@ -397,6 +419,11 @@ function ArchivesDesktop({ embedded = false, onOpenImage, onSwitchView }: Archiv
    * @returns {number} The absolute scalar float to apply to the coordinate grid.
    */
   const getTargetZoom = (mode: string) => {
+    if (embedded) {
+      if (mode === "NORMAL") return 0.3;
+      if (mode === "ZOOM_IN") return 0.6;
+      mode = "FIT"; // ZOOM_OUT on touch = whole grid
+    }
     if (mode === "ZOOM_OUT") return 0.3;
     if (mode === "NORMAL") return 0.6;
     if (mode === "ZOOM_IN") return 1.0;
@@ -680,6 +707,28 @@ function ArchivesDesktop({ embedded = false, onOpenImage, onSwitchView }: Archiv
     }
   };
 
+  /** Pinch: spread/pinch two fingers to step between ZOOM OUT / NORMAL / ZOOM IN. */
+  const pinch = useRef<{ start: number; ratio: number } | null>(null);
+  const touchDist = (t: React.TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const onPinchStart = (e: React.TouchEvent) => {
+    if (e.touches.length !== 2) return;
+    pinch.current = { start: touchDist(e.touches), ratio: 1 };
+    draggableInstance.current[0]?.disable();
+  };
+  const onPinchMove = (e: React.TouchEvent) => {
+    if (!pinch.current || e.touches.length !== 2) return;
+    pinch.current.ratio = touchDist(e.touches) / pinch.current.start;
+  };
+  const onPinchEnd = (e: React.TouchEvent) => {
+    if (!pinch.current || e.touches.length > 1) return;
+    const { ratio } = pinch.current;
+    pinch.current = null;
+    draggableInstance.current[0]?.enable();
+    const idx = MODES.indexOf(zoomMode);
+    if (ratio > 1.2 && idx < MODES.length - 1) handleZoomChange(MODES[idx + 1]);
+    else if (ratio < 0.83 && idx > 0) handleZoomChange(MODES[idx - 1]);
+  };
+
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (activeImageIndex !== null && e.key === "Escape") closeZoomMode();
@@ -690,7 +739,7 @@ function ArchivesDesktop({ embedded = false, onOpenImage, onSwitchView }: Archiv
 
 
   return (
-    <section ref={sectionRef} id={embedded ? undefined : "archives-section"} className={`relative w-full bg-[#090909] overflow-hidden flex items-center justify-center select-none ${embedded ? "h-full" : "h-screen"}`} style={embedded ? { touchAction: "none" } : undefined}>
+    <section ref={sectionRef} id={embedded ? undefined : "archives-section"} className={`relative w-full bg-[#090909] overflow-hidden flex items-center justify-center select-none ${embedded ? "h-full" : "h-screen"}`} style={embedded ? { touchAction: "pan-y" } : undefined} onTouchStart={embedded ? onPinchStart : undefined} onTouchMove={embedded ? onPinchMove : undefined} onTouchEnd={embedded ? onPinchEnd : undefined}>
       {embedded && (
         <button
           type="button"
@@ -778,20 +827,23 @@ function ArchivesDesktop({ embedded = false, onOpenImage, onSwitchView }: Archiv
       {/* Controls Container */}
       <div 
         ref={controlsContainerRef}
-        className="absolute bottom-10 left-1/2 flex items-center z-[9995] gap-4"
+        className={embedded ? "absolute left-3 right-3 bottom-4 flex items-center z-[9995]" : "absolute bottom-10 left-1/2 flex items-center z-[9995] gap-4"}
       >
         
-        {/* Zoom Level Indicator */}
+        {/* Zoom Level Indicator (desktop only) */}
+        {!embedded && (
         <div ref={percentageRef} className="w-[80px] bg-[#fffcf3] rounded-[5px] shrink-0 h-10 flex items-center justify-center font-['JetBrains_Mono',monospace] tracking-[-0.75px] text-black">
            60%
         </div>
+        )}
 
         {/* Zoom Mode Steps */}
-        <div className="w-[360px] justify-between flex gap-2 bg-[#121212] px-3 h-10 items-center rounded-md relative radial-bg bg-[radial-gradient(rgba(255,255,255,0.015)_1px,transparent_0)] bg-[length:0.44em_0.44em] font-['Inter_Display',sans-serif]">
-          {["ZOOM_OUT", "NORMAL", "ZOOM_IN", "FIT"].map((mode) => (
+        <div className={`justify-between flex gap-2 bg-[#121212] items-center rounded-md relative ${embedded ? "w-full h-14 px-2" : "w-[360px] px-3 h-10"}`} style={{ backgroundImage: "radial-gradient(rgba(255,255,255,0.015) 1px, transparent 0)", backgroundSize: "0.44em 0.44em", fontFamily: "'Inter Display', sans-serif" }}>
+          {MODES.map((mode) => (
             <button 
               key={mode}
               className={`archives-switch-button ${zoomMode === mode ? 'archives-switch-button-current' : ''}`}
+              style={embedded ? { fontSize: 14, flex: 1, justifyContent: "center", padding: "12px 4px", whiteSpace: "nowrap" } : undefined}
               onClick={() => handleZoomChange(mode)}
             >
               <span className="archives-indicator-dot"></span>
@@ -800,13 +852,13 @@ function ArchivesDesktop({ embedded = false, onOpenImage, onSwitchView }: Archiv
           ))}
         </div>
 
-        {/* Sound Toggle */}
-        <button 
+        {/* Sound Toggle (desktop only) */}
+        {!embedded && <button 
           className="bg-[#f0f0f0] h-10 px-2 rounded-md flex items-center justify-center w-[80px]"
           onClick={() => setSoundEnabled(prev => !prev)}
         >
           <canvas ref={canvasRef} className="archives-sound-wave-canvas" width="32" height="16"></canvas>
-        </button>
+        </button>}
 
       </div>
     </section>

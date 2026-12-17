@@ -929,9 +929,6 @@ function ArtCompact() {
           Taking up traditional <i className="font-light">Pencil Sketches</i>, <i className="font-light">Acrylic Paintings</i> and{" "}
           <i className="font-light">3D Origami</i>, my hands never stayed still trying to get the minute perfections in order.
         </p>
-        <p className="font-['Just_Another_Hand',cursive] text-[clamp(22px,5.4vw,34px)] leading-[0.8] opacity-50 mt-4">
-          ↑ drag your finger across the words above
-        </p>
       </div>
 
       {/* Paintings rail */}

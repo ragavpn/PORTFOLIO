@@ -217,7 +217,7 @@ function TravelInner({ compact }: { compact: boolean }) {
       // No cursor on touch screens — just apply each card's resting offset once
       polaroids.forEach((p, i) => {
         const el = polaroidRefs.current[i];
-        if (el) el.style.transform = `translate(${p.xDev}px, 0px)`;
+        if (el) el.style.transform = `translate(${p.xDev * 0.45}px, 0px)`;
       });
       return;
     }
@@ -331,6 +331,51 @@ function TravelInner({ compact }: { compact: boolean }) {
     );
   };
 
+  /**
+   * Compact cards are laid out at their real on-screen size (every native px × k)
+   * rather than a native 850px card shrunk with transform: scale(). On iOS Safari,
+   * 16 full-size composited layers at 3× DPR blow the layer-memory budget and it
+   * starts dropping tiles — front cards looked "cut off" with back cards showing through.
+   */
+  const renderCardCompact = (p: ParsedPolaroid, i: number, k: number) => {
+    const isDropped = i <= activeIndex;
+    const buried = isDropped && i < activeIndex - 5; // fully covered by the pile — skip painting it
+    const targetY = i === 0 ? 0 : (isDropped ? i * 4 * k : window.innerHeight * 1.2);
+    const targetScale = isDropped ? 1 : 0.8;
+    return (
+      <div
+        key={p.id}
+        className="polaroid-card absolute inset-0"
+        style={{
+          zIndex: p.zIndex,
+          visibility: buried ? "hidden" : "visible",
+          transform: `translate3d(0, ${targetY}px, 0) scale(${targetScale}) rotate(${p.rotate}deg)`,
+          transition: "transform 0.65s cubic-bezier(0.22, 1, 0.36, 1)",
+        }}
+      >
+        <div
+          ref={(el) => { polaroidRefs.current[i] = el; }}
+          className="absolute inset-0 bg-[#fcf6e6] overflow-hidden"
+          style={{ borderRadius: 13.84 * k, boxShadow: `0 ${5 * k}px ${36.9 * k}px ${18.45 * k}px rgba(0,0,0,0.06)` }}
+        >
+          <div className="absolute flex flex-col" style={{ left: 30.1 * k, top: 27.4 * k, width: 789.75 * k, gap: 28.6 * k }}>
+            <div className="bg-black w-full shrink-0 overflow-hidden relative" style={{ height: 400.41 * k, borderRadius: 9.23 * k }}>
+              {p.isVideo ? (
+                <VideoPolaroid src={p.src} isActive={activeIndex === i} />
+              ) : (
+                <img src={p.src} alt={p.title} decoding="async" className="absolute inset-0 w-full h-full object-cover pointer-events-none" />
+              )}
+            </div>
+            <div className="flex font-['Inter',sans-serif] items-center justify-between leading-[normal] text-black w-full whitespace-nowrap">
+              <p style={{ fontSize: 36.9 * k, letterSpacing: -2.21 * k }}>{p.title}</p>
+              <p style={{ fontSize: 32.3 * k, letterSpacing: -0.65 * k }}>{p.date}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   if (compact) {
     const handCls = "font-['Just_Another_Hand',cursive] text-[clamp(26px,6.6vw,48px)] leading-[0.85] text-black opacity-50";
     return (
@@ -346,8 +391,8 @@ function TravelInner({ compact }: { compact: boolean }) {
             )}
           </p>
           <div className="relative shrink-0" style={{ width: CARD_W * scale, height: (CARD_H + (polaroids.length - 1) * 4 + 20) * scale }}>
-            <div className="absolute left-0 top-0 origin-top-left" style={{ width: CARD_W, height: CARD_H, transform: `scale(${scale})` }}>
-              {polaroids.map((p, i) => renderCard(p, i, 2200, 4))}
+            <div className="absolute left-0 top-0" style={{ width: CARD_W * scale, height: CARD_H * scale }}>
+              {polaroids.map((p, i) => renderCardCompact(p, i, scale))}
             </div>
           </div>
           <p className={`${handCls} self-end text-right max-w-[78%] sm:max-w-[60%]`} style={{ minHeight: "2.55em" }}>

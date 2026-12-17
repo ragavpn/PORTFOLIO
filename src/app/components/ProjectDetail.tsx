@@ -13,6 +13,7 @@ import {
 } from "motion/react";
 import { getProjectBySlug, getNextProject, type ProjectData } from "../data/projectsData";
 import Lenis from "@studio-freight/lenis";
+import { useLayoutMode } from "../hooks/useLayoutMode";
 import flowDiagramImg from "../../assets/projects/hypothesis-interpolation/flow_diagram.png";
 import rlhfApproachImg from "../../assets/projects/hypothesis-interpolation/rlhf_approach.png";
 import intraPredictorImg from "../../assets/projects/hypothesis-interpolation/intra_predictor.png";
@@ -77,6 +78,18 @@ function CascadeText({ text, trigger }: { text: string; trigger: string | number
     setLineGroups([]);
   }, [text, trigger]);
 
+  // Re-measure when the width changes (rotation / resize) so lines match the real wrap
+  useEffect(() => {
+    let w = window.innerWidth;
+    const onResize = () => {
+      if (window.innerWidth === w) return;
+      w = window.innerWidth;
+      setLineGroups([]);
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
   // After each render pass, if not yet measured, group words by rendered offsetTop
   useLayoutEffect(() => {
     if (lineGroups.length > 0 || !measureRef.current) return;
@@ -109,7 +122,8 @@ function CascadeText({ text, trigger }: { text: string; trigger: string | number
       {!ready && (
         <div
           ref={measureRef}
-          className="text-[28px] leading-[1.2] tracking-[-0.85px]"
+          // Inherit the parent's responsive font size/tracking — measuring at a fixed
+          // 28px made lines break far too early on smaller type (2–3 words per line).
           style={{ visibility: "hidden" }}
         >
           {words.map((word, i) => (
@@ -132,7 +146,6 @@ function CascadeText({ text, trigger }: { text: string; trigger: string | number
                 delay: i * 0.15,
                 ease: [0.16, 1, 0.3, 1],
               }}
-              className="leading-[1.2]"
             >
               {line}
             </motion.div>
@@ -380,7 +393,7 @@ function PragyanInsightsSection() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-80px" }}
           transition={{ duration: 1.4, ease: [0.16, 1, 0.3, 1] }}
-          className="font-['Inter_Display',sans-serif] font-medium text-[30px] leading-[1.35] tracking-[-1.0px] text-[#fffcf3] text-center max-w-[1093px] mx-auto"
+          className="font-['Inter_Display',sans-serif] font-medium text-[18px] sm:text-[22px] md:text-[30px] leading-[1.35] tracking-[-0.5px] md:tracking-[-1.0px] text-[#fffcf3] text-center max-w-[1093px] mx-auto"
         >
           The project followed a structured eight-week timeline divided into phases such as understanding requirements, defining direction, ideation, design, and testing. Work was distributed across team members while regular reviews ensured consistency and timely delivery. This phased approach enabled efficient coordination of a large-scale website design while maintaining quality across all sections.
         </motion.p>
@@ -437,7 +450,7 @@ function PragyanInsightsSection() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-80px" }}
           transition={{ duration: 1.4, ease: [0.16, 1, 0.3, 1] }}
-          className="font-['Inter_Display',sans-serif] font-medium text-[30px] leading-[1.35] tracking-[-1.0px] text-[#fffcf3] max-w-[1093px]"
+          className="font-['Inter_Display',sans-serif] font-medium text-[18px] sm:text-[22px] md:text-[30px] leading-[1.35] tracking-[-0.5px] md:tracking-[-1.0px] text-[#fffcf3] max-w-[1093px]"
         >
           An empathy mapping exercise was used to understand how users navigate large volumes of festival information and what challenges they might face. The insights emphasized the need for clear navigation, structured content, and timely updates to reduce confusion and improve engagement. These findings directly informed decisions around layout hierarchy and menu organization across the website.
         </motion.p>
@@ -472,7 +485,7 @@ function HypothesisInterpolationBlocks() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-100px" }}
           transition={{ duration: 1.5, ease: [0.16, 1, 0.3, 1] }}
-          className="-my-[60px] font-['Inter_Display',sans-serif] font-medium text-[28px] md:text-[30px] leading-[1.3] tracking-[-1.0px] md:tracking-[-1.2px] text-[#fffcf3] w-[1093px] max-w-full text-center mx-auto"
+          className="-my-[60px] font-['Inter_Display',sans-serif] font-medium text-[18px] sm:text-[22px] md:text-[30px] leading-[1.3] tracking-[-0.5px] md:tracking-[-1.2px] text-[#fffcf3] w-[1093px] max-w-full text-center mx-auto"
         >
           A hybrid processing pipeline that transforms raw metadata into structured summaries through preprocessing, transformer-based summarization, and template-driven refinement. This approach was chosen to ensure concise, consistent outputs while maintaining flexibility to adapt summary generation across different conditions and data scenarios.
         </motion.p>
@@ -550,7 +563,7 @@ function HypothesisInterpolationBlocks() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-100px" }}
           transition={{ duration: 1.5, ease: [0.16, 1, 0.3, 1], delay: 0.2 }}
-          className="font-['Inter_Display',sans-serif] font-medium text-[28px] md:text-[30px] leading-[1.3] tracking-[-1.0px] md:tracking-[-1.2px] text-[#fffcf3] w-[1093px] max-w-full text-left self-start"
+          className="font-['Inter_Display',sans-serif] font-medium text-[18px] sm:text-[22px] md:text-[30px] leading-[1.3] tracking-[-0.5px] md:tracking-[-1.2px] text-[#fffcf3] w-[1093px] max-w-full text-left self-start"
         >
           A feedback-driven optimization framework that combines cluster-aware context retrieval with reinforcement learning from human feedback to improve summary relevance and quality. By focusing on semantically grouped metadata and iteratively refining outputs through reward-based evaluation, the system enhances contextual accuracy and robustness of generated summaries.
         </motion.p>
@@ -562,6 +575,10 @@ function HypothesisInterpolationBlocks() {
 
 // ─── Gallery Section ─────────────────────────────────────────────────────────
 function GallerySection({ slug, mobile }: { slug: string; mobile?: boolean }) {
+  /** Touch/compact: small cards, no hover effects, steady autoscroll, finger-draggable. */
+  const { compact: galleryCompact, touch: galleryTouch } = useLayoutMode();
+  const noHover = galleryCompact || galleryTouch;
+  const trackRef = useRef<HTMLDivElement>(null);
   const [isHovered, setIsHovered] = useState(false);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const [hoverTimer, setHoverTimer] = useState<ReturnType<typeof setTimeout> | null>(null);
@@ -627,11 +644,11 @@ function GallerySection({ slug, mobile }: { slug: string; mobile?: boolean }) {
 
   useAnimationFrame((time, delta) => {
     if (lightboxImage) return;
-    const velocity = isHovered ? -0.05 : -0.3;
+    const velocity = isHovered && !noHover ? -0.05 : -0.3;
     baseX.set(baseX.get() + velocity * (delta / 1000));
 
     // Throttle DOM intersection checks to ~15fps (every 66ms) to keep it perfectly performant
-    if (time - lastUpdateRef.current > 66) {
+    if (!noHover && time - lastUpdateRef.current > 66) {
       lastUpdateRef.current = time;
 
       // Ensure the CustomCursor synchronizes when the gallery drags or auto-scrolls
@@ -657,12 +674,13 @@ function GallerySection({ slug, mobile }: { slug: string; mobile?: boolean }) {
 
   return (
     <div
-      className="w-full bg-[#090909] py-16 overflow-hidden relative"
+      className={`w-full bg-[#090909] overflow-hidden relative ${noHover ? "py-8" : "py-16"}`}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
       <motion.div
-        className="flex gap-[31px] w-max"
+        ref={trackRef}
+        className={`flex w-max ${noHover ? "gap-[14px]" : "gap-[31px]"}`}
         data-cursor="DRAG"
         onPanStart={() => {
           isDraggingRef.current = true;
@@ -674,9 +692,11 @@ function GallerySection({ slug, mobile }: { slug: string; mobile?: boolean }) {
         }}
         onPan={(_, info) => {
           // Accelerate Pan: converting pixel dragged to roughly matching percentage points, lowered sensitivity per user request
-          baseX.set(baseX.get() + info.delta.x * 0.01);
+          // Touch: map finger movement 1:1 onto the strip so it tracks the finger
+          const w = trackRef.current?.offsetWidth;
+          baseX.set(baseX.get() + (noHover && w ? (info.delta.x / w) * 100 : info.delta.x * 0.01));
         }}
-        style={{ x: useTransform(baseX, (v) => `${wrap(-33.33, 0, v)}%`) }}
+        style={{ x: useTransform(baseX, (v) => `${wrap(-33.33, 0, v)}%`), touchAction: noHover ? "pan-y" : undefined }}
       >
         {sequence.map((item, idx) => (
           <div
@@ -684,9 +704,11 @@ function GallerySection({ slug, mobile }: { slug: string; mobile?: boolean }) {
             data-gallery-idx={idx}
             className={[
               "shrink-0 relative rounded-[17px] overflow-hidden bg-white/5 border border-white/10 flex items-center justify-center group cursor-pointer",
-              mobile
-                ? "w-full max-w-[360px] aspect-[393/852]"
-                : "w-full max-w-[871px] aspect-video",
+              noHover
+                ? (mobile ? "w-[30vw] max-w-[150px] aspect-[393/852] !rounded-[10px]" : "w-[58vw] max-w-[320px] aspect-video !rounded-[10px]")
+                : mobile
+                  ? "w-full max-w-[360px] aspect-[393/852]"
+                  : "w-full max-w-[871px] aspect-video",
             ].join(" ")}
             onClick={(e) => {
               if (isDraggingRef.current) {
@@ -700,7 +722,8 @@ function GallerySection({ slug, mobile }: { slug: string; mobile?: boolean }) {
               <img 
                 src={item.url} 
                 alt={item.caption || "Project gallery image"} 
-                className="w-full h-full object-cover object-top transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-105" 
+                className={`w-full h-full object-cover object-top ${noHover ? "" : "transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-105"}`}
+                loading="lazy"
                 draggable={false}
               />
             ) : (
@@ -716,11 +739,11 @@ function GallerySection({ slug, mobile }: { slug: string; mobile?: boolean }) {
       </motion.div>
 
       {/* Edge fades */}
-      <div className="pointer-events-none absolute left-0 top-0 h-full w-[200px] bg-gradient-to-r from-[#090909] to-transparent z-10" />
-      <div className="pointer-events-none absolute right-0 top-0 h-full w-[200px] bg-gradient-to-l from-[#090909] to-transparent z-10" />
+      <div className={`pointer-events-none absolute left-0 top-0 h-full bg-gradient-to-r from-[#090909] to-transparent z-10 ${noHover ? "w-[40px]" : "w-[200px]"}`} />
+      <div className={`pointer-events-none absolute right-0 top-0 h-full bg-gradient-to-l from-[#090909] to-transparent z-10 ${noHover ? "w-[40px]" : "w-[200px]"}`} />
 
       {/* Hover tooltip */}
-      {tooltipVisible && hoveredIdx !== null && sequence[hoveredIdx].caption && (
+      {!noHover && tooltipVisible && hoveredIdx !== null && sequence[hoveredIdx].caption && (
         <motion.div
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -782,8 +805,8 @@ function ProcessItem({ text, delay, visible }: { text: string; delay: number; vi
         transition={{ duration: 0.65, delay, ease: [0.16, 1, 0.3, 1] }}
         className="flex items-start gap-4"
       >
-        <span className="text-black mt-[2px] shrink-0 text-[22px] leading-none">✓</span>
-        <p className="font-['Inter_Display',sans-serif] text-[22px] leading-[1.1] tracking-tight text-black">
+        <span className="text-black mt-[2px] shrink-0 text-[15px] md:text-[22px] leading-none">✓</span>
+        <p className="font-['Inter_Display',sans-serif] text-[15px] md:text-[22px] leading-[1.25] md:leading-[1.1] tracking-tight text-black">
           {text}
         </p>
       </motion.div>
@@ -1163,10 +1186,10 @@ function ProjectContent({ slug }: { slug: string }) {
           </div>
 
           {/* HOME / VISIT Absolute Triggers */}
-          <div className="absolute bottom-[96px] md:bottom-auto md:top-[50%] md:-translate-y-[50%] left-0 w-full px-5 md:px-10 flex justify-between items-center pointer-events-none md:mt-[26px]">
+          <div className="absolute bottom-[96px] lg:bottom-auto lg:top-[50%] lg:-translate-y-[50%] left-0 w-full px-5 md:px-10 flex justify-between items-center pointer-events-none lg:mt-[26px]">
             <button
               onClick={handleHome}
-              className="font-['Inter_Display',sans-serif] font-medium text-[24px] text-[#fffcf3] tracking-[-0.72px] pointer-events-auto transition-opacity"
+              className="flex items-center h-[38px] font-['Inter_Display',sans-serif] font-medium text-[20px] md:text-[24px] leading-none text-[#fffcf3] tracking-[-0.72px] pointer-events-auto transition-opacity"
               data-cursor="CLICK"
             >
               <MoveUpText>HOME</MoveUpText>
@@ -1174,7 +1197,7 @@ function ProjectContent({ slug }: { slug: string }) {
 
             <button
               onClick={nextProject.hasContent ? handleNextProject : undefined}
-              className={`group flex items-center gap-[13px] font-['Inter_Display',sans-serif] font-medium text-[24px] text-[#fffcf3] tracking-[-0.72px] transition-all ${nextProject.hasContent ? 'pointer-events-auto' : 'pointer-events-none opacity-50'}`}
+              className={`group flex items-center h-[38px] gap-[13px] font-['Inter_Display',sans-serif] font-medium text-[20px] md:text-[24px] leading-none text-[#fffcf3] tracking-[-0.72px] transition-all ${nextProject.hasContent ? 'pointer-events-auto' : 'pointer-events-none opacity-50'}`}
               data-cursor={nextProject.hasContent ? "CLICK" : undefined}
             >
               VISIT
@@ -1221,7 +1244,7 @@ function ProjectContent({ slug }: { slug: string }) {
         style={nextProject ? { marginTop: "-100vh" } : undefined}
       >
       {/* ── HERO ── */}
-      <section className="w-full bg-[#090909] pt-20 md:pt-16 pb-0 px-5 sm:px-10 lg:px-[98px] relative overflow-hidden">
+      <section className="w-full bg-[#090909] pt-20 md:pt-16 pb-0 px-4 sm:px-10 lg:px-[98px] relative overflow-hidden">
         <h1
           className="font-['Mango_Grotesque',sans-serif] text-[clamp(80px,17vw,280px)] text-[#fffcf3] leading-none text-center w-full tracking-tight"
           style={{ fontWeight: 400 }}
@@ -1233,15 +1256,15 @@ function ProjectContent({ slug }: { slug: string }) {
         <div className="w-full h-px bg-white/20 mt-2" />
 
         {/* Tags + Tech Icons row */}
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-5 mt-6 md:mt-8 pb-8">
+        <div className="flex flex-col md:flex-row items-center justify-between gap-4 md:gap-5 mt-6 md:mt-8 pb-8">
           {/* Tags */}
-          <div className="flex gap-[10px] md:gap-[21px] flex-wrap items-center">
+          <div className="flex gap-[8px] md:gap-[21px] flex-wrap items-center justify-center md:justify-start">
             {project.tags.map((tag) => (
               <div
                 key={tag}
-                className="bg-[#fffcf3] rounded-[9px] px-[16px] py-[7px] flex items-center justify-center"
+                className="bg-[#fffcf3] rounded-[9px] px-[12px] md:px-[16px] py-[6px] md:py-[7px] flex items-center justify-center"
               >
-                <span className="font-['Inter_Display',sans-serif] font-medium text-black leading-none tracking-[-1.2px] whitespace-nowrap text-[18px]">
+                <span className="font-['Inter_Display',sans-serif] font-medium text-black leading-none tracking-[-0.8px] md:tracking-[-1.2px] whitespace-nowrap text-[15px] md:text-[18px]">
                   {tag}
                 </span>
               </div>
@@ -1297,7 +1320,7 @@ function ProjectContent({ slug }: { slug: string }) {
           </div>
 
           {/* Tech Stack Icons — 44.5px version */}
-          <div className="flex gap-[10px] flex-wrap">
+          <div className="flex gap-[8px] md:gap-[10px] flex-wrap justify-center md:justify-start">
             {project.techStack.map((tech) => (
               <div
                 key={tech.name}
@@ -1363,7 +1386,7 @@ function ProjectContent({ slug }: { slug: string }) {
             </button>
           ))}
         </div>
-        <div className="flex items-start justify-between w-full gap-8 pb-24">
+        <div className="flex items-start justify-between w-full gap-0 lg:gap-8 pb-16 lg:pb-24">
 
           {/* Left Nav — ellipse measured from real DOM */}
           <div className="hidden lg:block relative w-[200px] shrink-0" ref={navContainerRef}>
@@ -1391,7 +1414,7 @@ function ProjectContent({ slug }: { slug: string }) {
           </div>
 
           {/* Center Paragraph - Grid ensures height matches the longest text natively avoiding layout shift */}
-          <div className="flex-1 max-w-[800px] mx-auto text-[#fffcf3] font-['Inter_Display',sans-serif] text-[20px] sm:text-[24px] lg:text-[28px] leading-[1.25] lg:leading-[1.2] tracking-[-0.6px] lg:tracking-[-0.85px] text-center shrink lg:shrink-0 min-w-0 grid items-start">
+          <div className="flex-1 max-w-[800px] mx-auto text-[#fffcf3] font-['Inter_Display',sans-serif] text-[16px] sm:text-[19px] lg:text-[28px] leading-[1.4] lg:leading-[1.2] tracking-[-0.3px] lg:tracking-[-0.85px] text-center shrink lg:shrink-0 min-w-0 grid items-start">
             
             {/* Invisible boundaries forcing the component to accommodate all paragraphs natively */}
             {tabs.map((tab) => (
@@ -1456,7 +1479,7 @@ function ProjectContent({ slug }: { slug: string }) {
       {/* ── TIMELAPSE VISUALIZATION ── */}
       {project.timelapse && (
         <div className="w-full max-w-[1920px] mx-auto flex flex-col mt-[100px] mb-[100px] px-6 sm:px-12 md:px-24">
-            <h3 className="font-['Inter_Display',sans-serif] text-[30px] font-medium text-[#FFFCF3] leading-normal tracking-[-0.9px] mb-8">
+            <h3 className="font-['Inter_Display',sans-serif] text-[20px] md:text-[30px] font-medium text-[#FFFCF3] leading-normal tracking-[-0.9px] mb-6 md:mb-8">
               {project.timelapse.heading}
             </h3>
             
@@ -1477,7 +1500,7 @@ function ProjectContent({ slug }: { slug: string }) {
 
               {/* Right Side: Descriptive Block */}
               <div className="w-full md:w-[40%] flex flex-col justify-center items-start text-left shrink-0">
-                <p className="font-['Inter_Display',sans-serif] text-[30px] font-medium text-[#FFF] leading-normal tracking-[-1.2px]">
+                <p className="font-['Inter_Display',sans-serif] text-[18px] md:text-[30px] font-medium text-[#FFF] leading-normal tracking-[-0.6px] md:tracking-[-1.2px]">
                   {project.timelapse.text}
                 </p>
               </div>
@@ -1506,7 +1529,7 @@ function ProjectContent({ slug }: { slug: string }) {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: "-80px" }}
             transition={{ duration: 1.4, ease: [0.16, 1, 0.3, 1] }}
-            className="px-6 sm:px-12 md:px-[98px] font-['Inter_Display',sans-serif] font-medium text-[28px] md:text-[30px] leading-[1.3] tracking-[-1.0px] md:tracking-[-1.2px] text-[#fffcf3] text-center"
+            className="px-6 sm:px-12 md:px-[98px] font-['Inter_Display',sans-serif] font-medium text-[18px] sm:text-[22px] md:text-[30px] leading-[1.3] tracking-[-0.5px] md:tracking-[-1.2px] text-[#fffcf3] text-center"
           >
             {project.appFlowText}
           </motion.p>
@@ -1574,10 +1597,10 @@ function ProjectContent({ slug }: { slug: string }) {
             <div ref={processListRef} className="flex flex-col md:flex-row items-start justify-between gap-10 lg:gap-16 mt-12">
               {/* Design Approach / What was done */}
               <div className="flex-1 w-full">
-                <p className="font-['Inter_Display',sans-serif] font-semibold text-[26px] text-black tracking-[-0.8px] mb-7">
+                <p className="font-['Inter_Display',sans-serif] font-semibold text-[18px] md:text-[26px] text-black tracking-[-0.5px] md:tracking-[-0.8px] mb-4 md:mb-7">
                   <MoveUpText>{project.domain === "design" ? "DESIGN APPROACH" : "WHAT WAS DONE"}</MoveUpText>
                 </p>
-                <div className="flex flex-col gap-6">
+                <div className="flex flex-col gap-3 md:gap-6">
                   {project.whatWasDone.map((item, i) => (
                     <ProcessItem key={i} text={item} delay={i * 0.2} visible={processListVisible} />
                   ))}
@@ -1586,10 +1609,10 @@ function ProjectContent({ slug }: { slug: string }) {
 
               {/* Deliverables / What was built */}
               <div className="flex-1 w-full mt-4 md:mt-0">
-                <p className="font-['Inter_Display',sans-serif] font-semibold text-[26px] text-black tracking-[-0.8px] mb-7">
+                <p className="font-['Inter_Display',sans-serif] font-semibold text-[18px] md:text-[26px] text-black tracking-[-0.5px] md:tracking-[-0.8px] mb-4 md:mb-7">
                   <MoveUpText>{project.domain === "design" ? "DELIVERABLES" : "WHAT WAS BUILT"}</MoveUpText>
                 </p>
-                <div className="flex flex-col gap-6">
+                <div className="flex flex-col gap-3 md:gap-6">
                   {project.whatWasBuilt.map((item, i) => (
                     <ProcessItem key={i} text={item} delay={i * 0.2 + 0.15} visible={processListVisible} />
                   ))}

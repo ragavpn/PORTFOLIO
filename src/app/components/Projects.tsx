@@ -306,8 +306,8 @@ export function Projects() {
 
       <div className="w-full max-w-[1694px] mx-auto flex flex-col relative z-10 transition-all duration-700 ease-in-out">
         {/* Header */}
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between text-white pb-0 gap-8 md:gap-0">
-          <div className="font-['Inter_Display',sans-serif] font-medium text-[clamp(20px,2vw,30px)] opacity-70 tracking-[-1.8px] leading-[0.87]">
+        <div className={`flex justify-between text-white pb-0 ${noHover ? "flex-row items-center gap-3" : "flex-col md:flex-row items-start md:items-center gap-8 md:gap-0"}`}>
+          <div className={`font-['Inter_Display',sans-serif] font-medium opacity-70 leading-[0.87] ${noHover ? "text-[clamp(15px,3.9vw,24px)] tracking-[-0.06em]" : "text-[clamp(20px,2vw,30px)] tracking-[-1.8px]"}`}>
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.div 
                  key={isExpanded ? "all" : "selected"}
@@ -322,14 +322,14 @@ export function Projects() {
             </AnimatePresence>
           </div>
 
-          <div className="flex items-center gap-6 md:gap-10">
+          <div className={`flex items-center ${noHover ? "gap-2 sm:gap-4" : "gap-6 md:gap-10"}`}>
             {/* Filter Pills */}
-            <div className="flex gap-2 sm:gap-4 font-['Inter_Display',sans-serif] text-[16px] sm:text-[20px] font-medium">
+            <div className={`flex font-['Inter_Display',sans-serif] font-medium ${noHover ? "gap-1.5 sm:gap-2 text-[11px] sm:text-[14px]" : "gap-2 sm:gap-4 text-[16px] sm:text-[20px]"}`}>
                <motion.button 
                  layout
                  transition={{ layout: { duration: 1, ease: [0.16, 1, 0.3, 1] } }}
                  onClick={() => handleFilterClick("software")} 
-                 className={`px-[18px] py-[5px] border rounded-[9px] transition-colors duration-[1000ms] flex items-center gap-2 group ${filterDomain === "software" ? "bg-white border-white text-black" : "bg-transparent border-white/20 text-white/50 hover:border-white/50 hover:text-white"}`}
+                 className={`${noHover ? "px-[9px] py-[3px] rounded-[7px] text-[11px] sm:text-[13px] gap-1" : "px-[18px] py-[5px] rounded-[9px] gap-2"} border transition-colors duration-[1000ms] flex items-center group ${filterDomain === "software" ? "bg-white border-white text-black" : "bg-transparent border-white/20 text-white/50 hover:border-white/50 hover:text-white"}`}
                  title={filterDomain === "software" ? "Clear Software filter" : "Filter by Software"}
                >
                  <motion.span layout="position">Software</motion.span>
@@ -352,7 +352,7 @@ export function Projects() {
                  layout
                  transition={{ layout: { duration: 1, ease: [0.16, 1, 0.3, 1] } }}
                  onClick={() => handleFilterClick("design")} 
-                 className={`px-[18px] py-[5px] border rounded-[9px] transition-colors duration-[1000ms] flex items-center gap-2 group ${filterDomain === "design" ? "bg-white border-white text-black" : "bg-transparent border-white/20 text-white/50 hover:border-white/50 hover:text-white"}`}
+                 className={`${noHover ? "px-[9px] py-[3px] rounded-[7px] text-[11px] sm:text-[13px] gap-1" : "px-[18px] py-[5px] rounded-[9px] gap-2"} border transition-colors duration-[1000ms] flex items-center group ${filterDomain === "design" ? "bg-white border-white text-black" : "bg-transparent border-white/20 text-white/50 hover:border-white/50 hover:text-white"}`}
                  title={filterDomain === "design" ? "Clear Design filter" : "Filter by Design"}
                >
                  <motion.span layout="position">Design</motion.span>
@@ -375,7 +375,7 @@ export function Projects() {
             {/* Explore Target */}
             <p 
               onClick={handleExploreAll} 
-              className="font-['Inter_Display',sans-serif] font-medium text-[clamp(20px,2vw,30px)] opacity-70 tracking-[-1.8px] underline decoration-solid leading-[0.87] cursor-pointer hover:opacity-100 transition-opacity whitespace-nowrap"
+              className={`font-['Inter_Display',sans-serif] font-medium opacity-70 underline decoration-solid leading-[0.87] cursor-pointer hover:opacity-100 transition-opacity whitespace-nowrap ${noHover ? "text-[clamp(13px,3.4vw,22px)] tracking-[-0.05em]" : "text-[clamp(20px,2vw,30px)] tracking-[-1.8px]"}`}
             >
               {isExpanded ? "Collapse" : "Explore All"}
             </p>
