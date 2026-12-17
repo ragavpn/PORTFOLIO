@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 import { motion, useAnimationFrame, useMotionValue, useTransform, wrap } from "motion/react";
 import { useLayoutMode } from "../hooks/useLayoutMode";
+import { useOnScreen } from "../hooks/useOnScreen";
 
 // Import SVGs
 import imgFigma from "../../assets/tech-icons/figma.svg";
@@ -81,6 +82,8 @@ export function TechMarquee() {
   const { compact } = useLayoutMode();
   const [isHovered, setIsHovered] = useState(false);
   const baseX = useMotionValue(0);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const onScreen = useOnScreen(rootRef);
 
   // Constants mapping spacing/size exactly to Figma constraints
   const ITEM_WIDTH = 91 + 30; // node W + gap flex spacing. 
@@ -88,6 +91,7 @@ export function TechMarquee() {
   
   // A seamless velocity ticker using framer-motion that modulates speed effortlessly
   useAnimationFrame((t, delta) => {
+    if (!onScreen.current) return; // paused while off-screen
     const baseVelocity = -1; // Ultra slow crawl
     const targetVelocity = isHovered ? (baseVelocity * 0.40) : baseVelocity; // Drops smoothly to a crawl on hover
     
@@ -106,7 +110,7 @@ export function TechMarquee() {
   const sequence = [...TECH_STACK, ...TECH_STACK];
 
   return (
-    <div className={`w-full relative flex flex-col justify-center items-center overflow-hidden ${compact ? "py-[36px]" : "py-[70px]"}`}>
+    <div ref={rootRef} className={`w-full relative flex flex-col justify-center items-center overflow-hidden ${compact ? "py-[36px]" : "py-[70px]"}`}>
       
       {/* Container wrapper ensuring full-bleed width with no scrollbars */}
       <div 

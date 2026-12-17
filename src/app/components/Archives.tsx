@@ -206,6 +206,8 @@ function ArchivesDesktop({ embedded = false, onOpenImage, onSwitchView }: Archiv
           ctx.fillRect(i, Math.round(y), 1, 2);
         }
       }
+      // Muted and settled to a flat line → stop drawing until sound is toggled again
+      if (!soundEnabled && currentAmplitude < 0.01) return;
       animationId = requestAnimationFrame(animateWave);
     };
     animateWave();

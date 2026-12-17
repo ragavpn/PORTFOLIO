@@ -231,7 +231,13 @@ function TravelInner({ compact }: { compact: boolean }) {
     const lerpSpeeds = polaroids.map((_, i) => Math.max(0.015, 0.08 - (i * 0.004)));
     const maxDisplace = 18;
 
+    const onScreen = { current: true };
+    const io = new IntersectionObserver(([e]) => { onScreen.current = e.isIntersecting; }, { rootMargin: "150px" });
+    if (containerRef.current) io.observe(containerRef.current);
+
     const loop = () => {
+      rafParallax.current = requestAnimationFrame(loop);
+      if (!onScreen.current) return; // parallax paused while the section is off-screen
       polaroids.forEach((_, i) => {
         const targetX = mouse.current.x * maxDisplace;
         const targetY = mouse.current.y * maxDisplace * 0.5;
@@ -244,13 +250,13 @@ function TravelInner({ compact }: { compact: boolean }) {
           el.style.transform = `translate(${offsets.current[i].x + polaroids[i].xDev}px, ${offsets.current[i].y}px)`;
         }
       });
-      rafParallax.current = requestAnimationFrame(loop);
     };
     loop();
 
     return () => {
       window.removeEventListener("mousemove", handleMouse);
       cancelAnimationFrame(rafParallax.current);
+      io.disconnect();
     };
   }, []);
 
@@ -384,7 +390,7 @@ function TravelInner({ compact }: { compact: boolean }) {
           <p className="font-['Instrument_Serif',serif] leading-[0.85] text-[clamp(44px,min(13.5vw,11svh),124px)] text-black text-center tracking-[-0.03em] m-0">
             My Travel Snapshots
           </p>
-          <p className={`${handCls} self-start text-left max-w-[78%] sm:max-w-[60%]`} style={{ minHeight: "2.55em" }}>
+          <p className={`${handCls} self-start text-left max-w-[78%] sm:max-w-[60%] mt-[3svh]`} style={{ minHeight: "2.55em" }}>
             {leftTyped.replace(/\n/g, " ")}
             {leftTyped.length < LEFT_TEXT.length && (
               <span className="inline-block w-[2px] h-[0.8em] bg-black ml-1 align-middle animate-pulse" />

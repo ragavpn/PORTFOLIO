@@ -92,6 +92,25 @@ export default function Root() {
   const { compact, touch } = useLayoutMode();
 
 
+  // Warm the project-page chunk once the intro is done (idle time), so the first
+  // project click is instant. Also runs immediately if the loader was skipped.
+  useEffect(() => {
+    let done = false;
+    const prefetch = () => {
+      if (done) return;
+      done = true;
+      const run = () => import("./components/ProjectDetail");
+      const ric = (window as any).requestIdleCallback;
+      ric ? ric(run, { timeout: 2000 }) : setTimeout(run, 300);
+    };
+    window.addEventListener("portfolioReady", prefetch);
+    const fallback = setTimeout(prefetch, 12000);
+    return () => {
+      window.removeEventListener("portfolioReady", prefetch);
+      clearTimeout(fallback);
+    };
+  }, []);
+
   useEffect(() => {
     const lenis = new Lenis({
       duration: 1.8,

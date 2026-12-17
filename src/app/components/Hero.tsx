@@ -17,7 +17,6 @@ export function Hero() {
   const { compact } = useLayoutMode();
   /** Desktop-only vs compact-only visibility (phones, portrait tablets, touch devices). */
   const D = compact ? "hidden" : "block";
-  const M = compact ? "block" : "hidden";
 
   useEffect(() => {
     const onReveal = () => {
@@ -54,9 +53,9 @@ export function Hero() {
   return (
     <section
       id="hero-section"
-      className="min-h-screen relative w-full bg-[#fffcf3] z-20 flex items-center justify-center"
+      className={`relative w-full bg-[#fffcf3] z-20 flex items-center justify-center ${compact ? "min-h-[100svh]" : "min-h-screen"}`}
     >
-      <div className="relative flex flex-col items-center justify-center text-center z-10 w-full px-4 pt-20">
+      <div className={`relative flex flex-col items-center justify-center text-center z-10 w-full px-4 ${compact ? "" : "pt-20"}`}>
 
         {/* ── "Hi, I'm Ragav" title SVG (Desktop: mask reveal) ── */}
         <div
@@ -66,57 +65,6 @@ export function Hero() {
           style={{
             clipPath: revealed ? "inset(0% 0% 0% 0%)" : "inset(50% 50% 50% 50%)",
             transition: "clip-path 1200ms cubic-bezier(0.76, 0, 0.24, 1)",
-          }}
-        >
-          <svg
-            className="block w-full h-auto mx-[-6px] my-[-10px]"
-            fill="none"
-            preserveAspectRatio="xMidYMid meet"
-            viewBox="0 0 1189.46 310.012"
-          >
-            <path d={svgPaths.p197bf980} fill="#090909" />
-            <path d={svgPaths.p39f16080} fill="#090909" />
-            <path d={svgPaths.p1c08f280} fill="#090909" />
-            <path d={svgPaths.p1e20ca00} fill="#090909" />
-            <path d={svgPaths.p37f39db0} fill="#090909" />
-            <path d={svgPaths.p32a45080} fill="#090909" />
-            <path d={svgPaths.p2c62f780} fill="#090909" />
-            <path d={svgPaths.p327ecd00} fill="#090909" />
-            <path d={svgPaths.p9226380} fill="#090909" />
-            <path d={svgPaths.p38810600} fill="#090909" />
-            <path d={svgPaths.p32390800} fill="#090909" />
-          </svg>
-        </div>
-
-        {/* ── Hero image (Mobile: in-flow, stands on top of title) ── */}
-        <div
-          className={`${M} mx-auto w-[28vw] max-w-[220px] overflow-hidden rounded-xl z-30 mb-[-5vw] relative ${baseTransition}`}
-          data-name="Hero Image Mobile"
-          style={{
-            opacity: revealed ? 1 : 0,
-            transform: revealed ? "translateY(0px)" : "translateY(40px)",
-            transitionDuration: "1000ms",
-            transitionTimingFunction: "cubic-bezier(0.25, 0.46, 0.45, 0.94)",
-            transitionDelay: revealed ? "500ms" : "0ms",
-          }}
-        >
-          <img
-            alt="Hero Graphic"
-            className="w-full h-auto object-cover pointer-events-none"
-            src={imgGeminiGeneratedImageBnf70Cbnf70Cbnf71}
-          />
-        </div>
-
-        {/* ── "Hi, I'm Ragav" title SVG (Mobile: float-in, no mask) ── */}
-        <div
-          className={`${M} w-[86vw] max-w-[820px] mx-auto ${baseTransition}`}
-          data-name="Hi, I'm Ragav"
-          style={{
-            opacity: revealed ? 1 : 0,
-            transform: revealed ? "translateY(0px)" : "translateY(50px)",
-            transitionDuration: "1000ms",
-            transitionTimingFunction: "cubic-bezier(0.25, 0.46, 0.45, 0.94)",
-            transitionDelay: revealed ? "200ms" : "0ms",
           }}
         >
           <svg
@@ -158,24 +106,82 @@ export function Hero() {
           </p>
         </div>
 
-        {/* ── Sub-text (Mobile Fallback) ── */}
-        <div
-          className={`${compact ? "flex" : "hidden"} flex-col font-sans items-center text-center justify-center text-[#090909] uppercase z-20 mt-[14px] sm:mt-[20px] max-w-[90vw] ${baseTransition}`}
-          style={{
-            opacity: revealed ? 1 : 0,
-            transform: revealed ? "translateY(0px)" : "translateY(50px)",
-            transitionDuration: "1000ms",
-            transitionTimingFunction: "cubic-bezier(0.25, 0.46, 0.45, 0.94)",
-            transitionDelay: revealed ? "800ms" : "0ms",
-          }}
-        >
-          <p className="font-['Inter',sans-serif] font-light text-[clamp(15px,4.4vw,34px)] leading-[1.05] tracking-[-0.05em]">
-            Creative Developer living in Bangalore,
-          </p>
-          <p className="font-['Inter',sans-serif] font-light text-[clamp(15px,4.4vw,34px)] leading-[1.05] tracking-[-0.05em]">
-            Freelancer, and working @ CAPITAL ONE
-          </p>
-        </div>
+        {/* ── Compact (phones / portrait tablets / touch): same entrance as desktop ──
+             1) title mask-reveals from the centre (clip-path, 1200ms) right after the loader's
+                black rectangle collapses, 2) sub-text rises in (800ms delay), 3) the character
+                rises in and lands standing on the title (1100ms delay). The title itself sits
+                at the exact vertical centre of the hero; image + text hang off it. */}
+        {compact && (
+          <div className="relative w-[86vw] max-w-[820px] mx-auto" data-name="Hi, I'm Ragav">
+            {/* Character — stands on top of the title */}
+            <div className="absolute left-1/2 -translate-x-1/2 bottom-[calc(100%-5vw)] w-[28vw] max-w-[220px] z-30">
+              <div
+                className={`overflow-hidden rounded-xl ${baseTransition}`}
+                data-name="Hero Image Mobile"
+                style={{
+                  opacity: revealed ? 1 : 0,
+                  transform: revealed ? "translateY(0px)" : "translateY(90px)",
+                  transitionDuration: "1000ms",
+                  transitionTimingFunction: "cubic-bezier(0.25, 0.46, 0.45, 0.94)",
+                  transitionDelay: revealed ? "1100ms" : "0ms",
+                }}
+              >
+                <img alt="Hero Graphic" className="w-full h-auto object-cover pointer-events-none" src={imgGeminiGeneratedImageBnf70Cbnf70Cbnf71} />
+              </div>
+            </div>
+
+            {/* Title — centre-out mask reveal, identical to desktop */}
+            <div
+              className="relative z-10"
+              style={{
+                clipPath: revealed ? "inset(0% 0% 0% 0%)" : "inset(50% 50% 50% 50%)",
+                transition: "clip-path 1200ms cubic-bezier(0.76, 0, 0.24, 1)",
+              }}
+            >
+                <svg
+                  className="block w-full h-auto mx-[-6px] my-[-10px]"
+                  fill="none"
+                  preserveAspectRatio="xMidYMid meet"
+                  viewBox="0 0 1189.46 310.012"
+                >
+                  <path d={svgPaths.p197bf980} fill="#090909" />
+                  <path d={svgPaths.p39f16080} fill="#090909" />
+                  <path d={svgPaths.p1c08f280} fill="#090909" />
+                  <path d={svgPaths.p1e20ca00} fill="#090909" />
+                  <path d={svgPaths.p37f39db0} fill="#090909" />
+                  <path d={svgPaths.p32a45080} fill="#090909" />
+                  <path d={svgPaths.p2c62f780} fill="#090909" />
+                  <path d={svgPaths.p327ecd00} fill="#090909" />
+                  <path d={svgPaths.p9226380} fill="#090909" />
+                  <path d={svgPaths.p38810600} fill="#090909" />
+                  <path d={svgPaths.p32390800} fill="#090909" />
+                </svg>
+            </div>
+
+            {/* Sub-text — hangs below the title */}
+            <div
+              className={`absolute left-1/2 -translate-x-1/2 top-full mt-[14px] sm:mt-[20px] w-[90vw] max-w-[820px] flex flex-col items-center text-center text-[#090909] uppercase z-20`}
+            >
+              <div
+                className={baseTransition}
+                style={{
+                  opacity: revealed ? 1 : 0,
+                  transform: revealed ? "translateY(0px)" : "translateY(50px)",
+                  transitionDuration: "1000ms",
+                  transitionTimingFunction: "cubic-bezier(0.25, 0.46, 0.45, 0.94)",
+                  transitionDelay: revealed ? "800ms" : "0ms",
+                }}
+              >
+                <p className="font-['Inter',sans-serif] font-light text-[clamp(15px,4.4vw,34px)] leading-[1.05] tracking-[-0.05em]">
+                  Creative Developer living in Bangalore,
+                </p>
+                <p className="font-['Inter',sans-serif] font-light text-[clamp(15px,4.4vw,34px)] leading-[1.05] tracking-[-0.05em]">
+                  Freelancer, and working @ CAPITAL ONE
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* ── Hero image (Desktop: absolute positioned) ── */}

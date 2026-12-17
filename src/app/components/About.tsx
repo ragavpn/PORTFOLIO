@@ -201,6 +201,12 @@ export function About() {
       runner = Runner.create();
       Runner.run(runner, engine);
 
+      // Pause the physics simulation while the section is off-screen (resumes exactly where it was)
+      const physicsObserver = new IntersectionObserver(([entry]) => {
+        if (runner) runner.enabled = entry.isIntersecting;
+      }, { rootMargin: "150px" });
+      physicsObserver.observe(container);
+
       // Apply the self-righting "weebles" effect mechanics!
       Matter.Events.on(engine, 'beforeUpdate', () => {
         
@@ -294,6 +300,7 @@ export function About() {
         window.removeEventListener('pointerup', handleGlobalPointerUp);
         window.removeEventListener('pointercancel', handleGlobalPointerUp);
         tapHandlers.forEach(([el, type, fn]) => el.removeEventListener(type, fn as EventListener));
+        physicsObserver.disconnect();
         resizeObserver.disconnect();
       };
 
@@ -319,6 +326,7 @@ export function About() {
     if (!el) return;
 
     let rafId: number;
+    let lastProgress = -1;
 
     const update = () => {
       const spans = el.querySelectorAll<HTMLSpanElement>("span[data-char]");
@@ -332,6 +340,10 @@ export function About() {
       const startY = vpH * 0.9;
       const endY   = vpH / 2 - rect.height / 2;
       const progress = Math.min(1, Math.max(0, (startY - rect.top) / (startY - endY)));
+
+      // Only touch the DOM when the reveal actually moved (it's static while off-screen)
+      if (Math.abs(progress - lastProgress) < 0.0005) { rafId = requestAnimationFrame(update); return; }
+      lastProgress = progress;
 
       const total = spans.length;
       const frontier = progress * (total + 12);

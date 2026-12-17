@@ -136,11 +136,16 @@ export function Songs() {
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const [scrollProgress, setScrollProgress] = useState(0);
-  const [rotation, setRotation] = useState(0);
+  /** Vinyl angle lives in a ref and is written straight to the DOM — no React re-render per frame. */
+  const rotationRef = useRef(0);
+  const spinRef = useRef<HTMLDivElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+  const onScreenRef = useRef(true);
   const currentSpeed = useRef(0);
   const isDraggingRef = useRef(false);
   const [isDragging, setIsDragging] = useState(false);
   const vinylRef = useRef<HTMLDivElement>(null);
+  const lastSeekRef = useRef(0);
 
   // ── Tag Physics Momentum Engine ───────────────────────────────────────────
   const tagRotate = useMotionValue(0);
@@ -280,31 +285,43 @@ export function Songs() {
     return () => window.removeEventListener("resize", updateScale);
   }, []);
 
-  // Vinyl rotation & Progress bar rAF loop
+  // Track whether the section is on screen (spin/arc updates are skipped while it isn't)
   useEffect(() => {
-    let animationFrame: number;
-    let lastTime = Date.now();
+    const el = sectionRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => { onScreenRef.current = e.isIntersecting; }, { rootMargin: "100px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [compact]);
 
-    const updateLoop = () => {
-      const now = Date.now();
-      const delta = (now - lastTime) / 1000;
+  /**
+   * Vinyl spin + progress loop.
+   * - Runs only while a song is playing or the record is still spinning down — fully idle when paused.
+   * - Rotation is applied directly to the DOM (no per-frame React re-render).
+   * - Progress state updates only when it moves visibly (~every 0.1% of the track).
+   * - Off screen: nothing is drawn; audio keeps playing and catches up when you scroll back.
+   */
+  useEffect(() => {
+    let animationFrame = 0;
+    let lastTime = performance.now();
+    const updateLoop = (now: number) => {
+      const delta = Math.min(0.1, (now - lastTime) / 1000);
       lastTime = now;
-
-      // Spin vinyl
       const TARGET_SPEED = isPlaying ? 24 : 0;
       currentSpeed.current += (TARGET_SPEED - currentSpeed.current) * (delta * 3);
-      if (Math.abs(currentSpeed.current) > 0.05) {
-        setRotation((r) => (r + currentSpeed.current * delta) % 360);
+      const spinning = Math.abs(currentSpeed.current) > 0.05;
+      if (spinning) {
+        rotationRef.current = (rotationRef.current + currentSpeed.current * delta) % 360;
+        if (onScreenRef.current && spinRef.current) {
+          spinRef.current.style.transform = `translate(-50%, -50%) rotate(${rotationRef.current}deg)`;
+        }
       }
-
-      // Update progress extremely smoothly from audio
-      if (audioRef.current && currentDuration > 0 && !isDraggingRef.current) {
-         setProgress(audioRef.current.currentTime / currentDuration);
+      if (onScreenRef.current && audioRef.current && currentDuration > 0 && !isDraggingRef.current) {
+        const p = audioRef.current.currentTime / currentDuration;
+        setProgress((prev) => (Math.abs(p - prev) > 0.001 || (p === 0 && prev !== 0) ? p : prev));
       }
-
-      animationFrame = requestAnimationFrame(updateLoop);
+      if (isPlaying || spinning) animationFrame = requestAnimationFrame(updateLoop);
     };
-
     animationFrame = requestAnimationFrame(updateLoop);
     return () => cancelAnimationFrame(animationFrame);
   }, [isPlaying, currentDuration]);
@@ -324,9 +341,12 @@ export function Songs() {
   const staticArcLength = 0.5 * Math.PI * 493;
   const visibleLength = staticArcLength + progress * (Math.PI * 493);
 
-  const angle = progress * Math.PI - Math.PI / 2;
+  // Desktop: half-circle seek (top → right → bottom). Compact: the whole vinyl is visible,
+  // so the seek runs a full clockwise lap — 12 o'clock is the start AND the end of the song.
+  const angle = compact ? progress * 2 * Math.PI - Math.PI / 2 : progress * Math.PI - Math.PI / 2;
   const dotX = 494.5 + 493 * Math.cos(angle);
   const dotY = 494.5 + 493 * Math.sin(angle);
+  const ringLength = 2 * Math.PI * 493;
 
   const updateProgressFromPointer = (clientX: number, clientY: number) => {
     if (!vinylRef.current || !audioRef.current || currentDuration === 0) return;
@@ -336,8 +356,18 @@ export function Songs() {
     const dx = clientX - cx;
     const dy = clientY - cy;
     let dragAngle = Math.atan2(dy, dx);
-    if (dx < 0) dragAngle = dy < 0 ? -Math.PI / 2 : Math.PI / 2;
-    let newProgress = (dragAngle + Math.PI / 2) / Math.PI;
+    let newProgress: number;
+    if (compact) {
+      // Full lap: 0 at 12 o'clock, clockwise to 1 back at 12 o'clock
+      newProgress = ((dragAngle + Math.PI / 2 + 2 * Math.PI) % (2 * Math.PI)) / (2 * Math.PI);
+      // Don't wrap across 12 o'clock mid-drag (end ↔ start) — pin to the nearer end instead
+      const prev = lastSeekRef.current;
+      if (Math.abs(newProgress - prev) > 0.5) newProgress = prev > 0.5 ? 1 : 0;
+      lastSeekRef.current = newProgress;
+    } else {
+      if (dx < 0) dragAngle = dy < 0 ? -Math.PI / 2 : Math.PI / 2;
+      newProgress = (dragAngle + Math.PI / 2) / Math.PI;
+    }
     newProgress = Math.max(0, Math.min(1, newProgress));
     setProgress(newProgress);
     audioRef.current.currentTime = newProgress * currentDuration;
@@ -360,6 +390,7 @@ export function Songs() {
   }, [currentDuration]);
 
   const handlePointerDown = (e: React.PointerEvent) => {
+    lastSeekRef.current = progress;
     isDraggingRef.current = true;
     setIsDragging(true);
     updateProgressFromPointer(e.clientX, e.clientY);
@@ -455,7 +486,7 @@ export function Songs() {
     };
     const artistCls = "font-['Space_Grotesk'] font-normal leading-[0.86] tracking-[-0.06em] text-black text-[clamp(52px,15vw,132px)]";
     return (
-      <section className="bg-[#fffcf3] relative w-full overflow-hidden pt-24 pb-16 sm:pt-28" data-name="SongsRec">
+      <section ref={sectionRef} className="bg-[#fffcf3] relative w-full overflow-hidden pt-24 pb-16 sm:pt-28" data-name="SongsRec">
         <audio
           ref={audioRef}
           src={activeAudioSrc}
@@ -543,17 +574,21 @@ export function Songs() {
                 </defs>
               </svg>
               <svg className="absolute inset-0 w-[989px] h-[989px] pointer-events-none" viewBox="0 0 989 989" fill="none">
-                <path
-                  d="M 1.5 494.5 A 493 493 0 1 1 494.5 987.5"
+                <circle
+                  cx="494.5"
+                  cy="494.5"
+                  r="493"
                   stroke="#720808"
                   strokeWidth="6"
-                  strokeDasharray={fullArcLength}
-                  strokeDashoffset={fullArcLength - visibleLength}
+                  strokeDasharray={ringLength}
+                  strokeDashoffset={ringLength * (1 - progress)}
+                  transform="rotate(-90 494.5 494.5)"
                 />
               </svg>
               <div
                 className="absolute left-1/2 top-1/2 w-[935.5px] h-[941.6px] mix-blend-multiply overflow-hidden rounded-full origin-center pointer-events-none"
-                style={{ transform: `translate(-50%, -50%) rotate(${rotation}deg)` }}
+                ref={spinRef}
+                style={{ transform: `translate(-50%, -50%) rotate(${rotationRef.current}deg)` }}
               >
                 <img draggable="false" src={imgImage40} alt="Vinyl" className="absolute w-[100.66%] h-[139.99%] left-[-0.44%] top-[-19.79%] max-w-none object-cover pointer-events-none" />
               </div>
@@ -666,6 +701,7 @@ export function Songs() {
 
   return (
     <section
+      ref={sectionRef}
       className="bg-[#fffcf3] relative w-full overflow-hidden"
       style={{ height: `${1080 * scale + 100}px` }}
       data-name="SongsRec"
@@ -717,7 +753,8 @@ export function Songs() {
           {/* Spinning vinyl */}
           <div
             className="absolute left-1/2 top-1/2 w-[935.5px] h-[941.6px] mix-blend-multiply overflow-hidden rounded-full origin-center pointer-events-none"
-            style={{ transform: `translate(-50%, -50%) rotate(${rotation}deg)` }}
+            ref={spinRef}
+                style={{ transform: `translate(-50%, -50%) rotate(${rotationRef.current}deg)` }}
           >
             <img draggable="false" src={imgImage40} alt="Vinyl" className="absolute w-[100.66%] h-[139.99%] left-[-0.44%] top-[-19.79%] max-w-none object-cover pointer-events-none" />
           </div>
