@@ -398,7 +398,7 @@ export function About() {
     <section
       id="about-section"
       ref={containerRef}
-      className={`relative w-full flex flex-col items-center ${compact ? "min-h-[100svh] justify-start pt-[22svh] pb-10" : "min-h-screen justify-center py-25"}`}
+      className={`relative w-full flex flex-col items-center ${compact ? "min-h-[100svh] justify-start pt-[9svh] pb-10" : "min-h-screen justify-center py-25"}`}
     >
       <div className={`flex flex-col items-center z-10 w-full text-center relative pointer-events-none ${compact ? "" : "-translate-y-[50px]"}`}>
         <div className="w-full px-6 sm:px-12 md:px-24">

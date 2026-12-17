@@ -912,7 +912,25 @@ function ArtCompact() {
     };
   }, []);
 
+  /** Swipeable row of paintings, opened by tapping the deck and closed by scrolling the page. */
+  const [rowOpen, setRowOpen] = useState(false);
+  const rowRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!rowOpen) return;
+    const row = rowRef.current;
+    if (row) row.scrollLeft = 0;
+    const startY = window.scrollY;
+    const onScroll = () => {
+      if (Math.abs(window.scrollY - startY) > 60) setRowOpen(false);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [rowOpen]);
+
   const k = cardW / CARD_NATIVE_W;
+  const rowCardW = Math.min(fanBox * 0.68, 340);
+  const rowK = rowCardW / CARD_NATIVE_W;
+  const rowCardH = CARD_NATIVE_H * rowK;
   /** Diagonal fan geometry (desktop steps 320px right / 160px down per card). */
   const fanW = Math.min(fanBox, 900);
   const stepX = (fanW - cardW) / 6;
@@ -941,51 +959,108 @@ function ArtCompact() {
         </p>
       </div>
 
-      {/* Paintings — same "cards expand" deck as desktop: a stacked, fanned pile that
-          deals out along a diagonal when it scrolls into view (and re-stacks when it leaves). */}
-      <motion.div
-        className="relative z-10 mt-10 sm:mt-14 mx-auto"
-        style={{ width: fanW, height: fanH }}
-        initial="collapsed"
-        whileInView="expanded"
-        viewport={{ once: false, amount: 0.5 }}
+      {/* Paintings: a tappable box holding two layers.
+          1) The deck, the same "cards expand" fan as desktop: a stacked pile that deals out
+             along a diagonal when it scrolls into view (and re-stacks when it leaves).
+          2) A horizontally swipeable row of bigger paintings. Tapping the deck (stacked or
+             fanned) swaps to the row so people can actually look at them; scrolling the page
+             folds it back into the deck, and only another tap opens it again. */}
+      <div
+        className="relative z-10 mt-10 sm:mt-14 w-full cursor-pointer"
+        style={{ height: rowOpen ? Math.max(fanH, rowCardH + 40) : fanH, transition: "height 450ms cubic-bezier(0.25, 0.46, 0.45, 0.94)" }}
+        onClick={() => { if (!rowOpen) setRowOpen(true); }}
+        data-name="Paintings"
       >
-        {FAN_ORDER.map((Card, i) => {
-          // i = 0 is the top-left card (top of the pile), matching desktop's z-order
-          const zIndexBase = FAN_ORDER.length - i;
-          const left = i * stepX;
-          const top = i * stepY;
-          const centerLeft = 3 * stepX;
-          const centerTop = 3 * stepY;
-          return (
-            <motion.div
+      {/* Paintings — same "cards expand" deck as desktop: a stacked, fanned pile that
+            deals out along a diagonal when it scrolls into view (and re-stacks when it leaves). */}
+        <div
+          className="absolute left-1/2 top-0"
+          style={{
+            width: fanW,
+            height: fanH,
+            opacity: rowOpen ? 0 : 1,
+            transform: `translateX(-50%) scale(${rowOpen ? 0.92 : 1})`,
+            transition: "opacity 350ms ease, transform 450ms cubic-bezier(0.25, 0.46, 0.45, 0.94)",
+            pointerEvents: rowOpen ? "none" : "auto",
+          }}
+        >
+        <motion.div
+          className="relative"
+          style={{ width: fanW, height: fanH }}
+          initial="collapsed"
+          whileInView="expanded"
+          viewport={{ once: false, amount: 0.5 }}
+        >
+          {FAN_ORDER.map((Card, i) => {
+            // i = 0 is the top-left card (top of the pile), matching desktop's z-order
+            const zIndexBase = FAN_ORDER.length - i;
+            const left = i * stepX;
+            const top = i * stepY;
+            const centerLeft = 3 * stepX;
+            const centerTop = 3 * stepY;
+            return (
+              <motion.div
+                key={i}
+                className="absolute origin-center"
+                style={{ left, top, width: cardW, height: CARD_NATIVE_H * k, zIndex: zIndexBase }}
+                variants={{
+                  collapsed: {
+                    x: centerLeft - left,
+                    y: centerTop - top,
+                    rotate: (zIndexBase - 4) * 5,
+                    transition: { type: "spring", stiffness: 80, damping: 20 },
+                  },
+                  expanded: {
+                    x: 0,
+                    y: 0,
+                    rotate: 0,
+                    transition: { type: "spring", stiffness: 80, damping: 20 },
+                  },
+                }}
+              >
+                <div className="w-full h-full overflow-hidden shadow-[0_6px_18px_rgba(0,0,0,0.14)]" style={{ borderRadius: 27.42 * k }}>
+                  <div className="origin-top-left" style={{ width: CARD_NATIVE_W, height: CARD_NATIVE_H, transform: `scale(${k})` }}>
+                    <Card />
+                  </div>
+                </div>
+              </motion.div>
+            );
+          })}
+        </motion.div>
+        </div>
+
+        <div
+          ref={rowRef}
+          data-lenis-prevent
+          className="absolute inset-x-0 top-1/2 -translate-y-1/2 flex gap-4 overflow-x-auto overflow-y-hidden snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          style={{
+            paddingInline: `calc(50vw - ${rowCardW / 2}px)`,
+            opacity: rowOpen ? 1 : 0,
+            pointerEvents: rowOpen ? "auto" : "none",
+            transition: "opacity 350ms ease",
+            touchAction: "pan-x pan-y",
+          }}
+          aria-hidden={!rowOpen}
+        >
+          {FAN_ORDER.map((Card, i) => (
+            <div
               key={i}
-              className="absolute origin-center"
-              style={{ left, top, width: cardW, height: CARD_NATIVE_H * k, zIndex: zIndexBase }}
-              variants={{
-                collapsed: {
-                  x: centerLeft - left,
-                  y: centerTop - top,
-                  rotate: (zIndexBase - 4) * 5,
-                  transition: { type: "spring", stiffness: 80, damping: 20 },
-                },
-                expanded: {
-                  x: 0,
-                  y: 0,
-                  rotate: 0,
-                  transition: { type: "spring", stiffness: 80, damping: 20 },
-                },
+              className="shrink-0 snap-center overflow-hidden shadow-[0_8px_22px_rgba(0,0,0,0.16)]"
+              style={{
+                width: rowCardW,
+                height: rowCardH,
+                borderRadius: 27.42 * rowK,
+                transform: rowOpen ? "translateY(0px)" : "translateY(24px)",
+                transition: `transform 500ms cubic-bezier(0.25, 0.46, 0.45, 0.94) ${rowOpen ? i * 45 : 0}ms`,
               }}
             >
-              <div className="w-full h-full overflow-hidden shadow-[0_6px_18px_rgba(0,0,0,0.14)]" style={{ borderRadius: 27.42 * k }}>
-                <div className="origin-top-left" style={{ width: CARD_NATIVE_W, height: CARD_NATIVE_H, transform: `scale(${k})` }}>
-                  <Card />
-                </div>
+              <div className="origin-top-left" style={{ width: CARD_NATIVE_W, height: CARD_NATIVE_H, transform: `scale(${rowK})` }}>
+                <Card />
               </div>
-            </motion.div>
-          );
-        })}
-      </motion.div>
+            </div>
+          ))}
+        </div>
+      </div>
 
       {/* Sticker collage that sits above the contact card */}
       <div className="relative z-10 mt-6 -mb-3 flex justify-center">

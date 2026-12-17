@@ -53,7 +53,18 @@ export function Hero() {
   return (
     <section
       id="hero-section"
-      className={`relative w-full bg-[#fffcf3] z-20 flex items-center justify-center ${compact ? "min-h-[100svh]" : "min-h-screen"}`}
+      className={`relative w-full bg-[#fffcf3] z-20 ${compact ? "block" : "flex items-center justify-center min-h-screen"}`}
+      style={
+        compact
+          ? {
+              /* Title's vertical centre sits at the exact centre of the first screen; the
+                 section then ends just below the tagline so About follows straight on
+                 instead of leaving half a screen of empty space. Title box height =
+                 rendered width × (310.012 / 1189.46) minus the SVG's -10px top/bottom margins. */
+              paddingTop: "calc(50svh - (min(86vw, 820px) * 0.26063 - 20px) / 2)",
+            }
+          : undefined
+      }
     >
       <div className={`relative flex flex-col items-center justify-center text-center z-10 w-full px-4 ${compact ? "" : "pt-20"}`}>
 
@@ -113,54 +124,57 @@ export function Hero() {
                 at the exact vertical centre of the hero; image + text hang off it. */}
         {compact && (
           <div className="relative w-[86vw] max-w-[820px] mx-auto" data-name="Hi, I'm Ragav">
-            {/* Character — stands on top of the title */}
-            <div className="absolute left-1/2 -translate-x-1/2 bottom-[calc(100%-5vw)] w-[28vw] max-w-[220px] z-30">
+            {/* Title + character share a box so the character always stands on the title */}
+            <div className="relative">
+              {/* Character — stands on top of the title */}
+              <div className="absolute left-1/2 -translate-x-1/2 bottom-[calc(100%-5vw)] w-[28vw] max-w-[220px] z-30">
+                <div
+                  className={`overflow-hidden rounded-xl ${baseTransition}`}
+                  data-name="Hero Image Mobile"
+                  style={{
+                    opacity: revealed ? 1 : 0,
+                    transform: revealed ? "translateY(0px)" : "translateY(90px)",
+                    transitionDuration: "1000ms",
+                    transitionTimingFunction: "cubic-bezier(0.25, 0.46, 0.45, 0.94)",
+                    transitionDelay: revealed ? "1100ms" : "0ms",
+                  }}
+                >
+                  <img alt="Hero Graphic" className="w-full h-auto object-cover pointer-events-none" src={imgGeminiGeneratedImageBnf70Cbnf70Cbnf71} />
+                </div>
+              </div>
+
+              {/* Title — centre-out mask reveal, identical to desktop */}
               <div
-                className={`overflow-hidden rounded-xl ${baseTransition}`}
-                data-name="Hero Image Mobile"
+                className="relative z-10"
                 style={{
-                  opacity: revealed ? 1 : 0,
-                  transform: revealed ? "translateY(0px)" : "translateY(90px)",
-                  transitionDuration: "1000ms",
-                  transitionTimingFunction: "cubic-bezier(0.25, 0.46, 0.45, 0.94)",
-                  transitionDelay: revealed ? "1100ms" : "0ms",
+                  clipPath: revealed ? "inset(0% 0% 0% 0%)" : "inset(50% 50% 50% 50%)",
+                  transition: "clip-path 1200ms cubic-bezier(0.76, 0, 0.24, 1)",
                 }}
               >
-                <img alt="Hero Graphic" className="w-full h-auto object-cover pointer-events-none" src={imgGeminiGeneratedImageBnf70Cbnf70Cbnf71} />
+                  <svg
+                    className="block w-full h-auto my-[-10px]"
+                    fill="none"
+                    preserveAspectRatio="xMidYMid meet"
+                    viewBox="0 0 1189.46 310.012"
+                  >
+                    <path d={svgPaths.p197bf980} fill="#090909" />
+                    <path d={svgPaths.p39f16080} fill="#090909" />
+                    <path d={svgPaths.p1c08f280} fill="#090909" />
+                    <path d={svgPaths.p1e20ca00} fill="#090909" />
+                    <path d={svgPaths.p37f39db0} fill="#090909" />
+                    <path d={svgPaths.p32a45080} fill="#090909" />
+                    <path d={svgPaths.p2c62f780} fill="#090909" />
+                    <path d={svgPaths.p327ecd00} fill="#090909" />
+                    <path d={svgPaths.p9226380} fill="#090909" />
+                    <path d={svgPaths.p38810600} fill="#090909" />
+                    <path d={svgPaths.p32390800} fill="#090909" />
+                  </svg>
               </div>
             </div>
 
-            {/* Title — centre-out mask reveal, identical to desktop */}
+            {/* Sub-text — sits below the title, in flow so the section ends right after it */}
             <div
-              className="relative z-10"
-              style={{
-                clipPath: revealed ? "inset(0% 0% 0% 0%)" : "inset(50% 50% 50% 50%)",
-                transition: "clip-path 1200ms cubic-bezier(0.76, 0, 0.24, 1)",
-              }}
-            >
-                <svg
-                  className="block w-full h-auto mx-[-6px] my-[-10px]"
-                  fill="none"
-                  preserveAspectRatio="xMidYMid meet"
-                  viewBox="0 0 1189.46 310.012"
-                >
-                  <path d={svgPaths.p197bf980} fill="#090909" />
-                  <path d={svgPaths.p39f16080} fill="#090909" />
-                  <path d={svgPaths.p1c08f280} fill="#090909" />
-                  <path d={svgPaths.p1e20ca00} fill="#090909" />
-                  <path d={svgPaths.p37f39db0} fill="#090909" />
-                  <path d={svgPaths.p32a45080} fill="#090909" />
-                  <path d={svgPaths.p2c62f780} fill="#090909" />
-                  <path d={svgPaths.p327ecd00} fill="#090909" />
-                  <path d={svgPaths.p9226380} fill="#090909" />
-                  <path d={svgPaths.p38810600} fill="#090909" />
-                  <path d={svgPaths.p32390800} fill="#090909" />
-                </svg>
-            </div>
-
-            {/* Sub-text — hangs below the title */}
-            <div
-              className={`absolute left-1/2 -translate-x-1/2 top-full mt-[14px] sm:mt-[20px] w-[90vw] max-w-[820px] flex flex-col items-center text-center text-[#090909] uppercase z-20`}
+              className={`relative left-1/2 -translate-x-1/2 mt-[14px] sm:mt-[20px] w-[90vw] max-w-[820px] flex flex-col items-center text-center text-[#090909] uppercase z-20`}
             >
               <div
                 className={baseTransition}
