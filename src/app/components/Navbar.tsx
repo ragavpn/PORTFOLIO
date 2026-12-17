@@ -300,20 +300,20 @@ export function Navbar() {
 
               {/* Body: two-column layout matching Figma */}
               {/* Left col: "(Links)" label at ~49px, links list at ~41.8% from panel left */}
-              <div className={`flex-1 w-full relative overflow-y-auto ${compact ? "pt-8" : "pt-[82px]"}`} data-lenis-prevent="true">
+              <div className={`flex-1 w-full relative ${compact ? "pt-6 overflow-hidden" : "pt-[82px] overflow-y-auto"}`} data-lenis-prevent="true">
 
                 {/* Left sidebar label */}
                 <div className={`flex items-start gap-[4px] ${compact ? "px-5 sm:px-8 mb-2" : "absolute left-[49px] top-[100px]"}`}>
-                  <p className="font-['Inter_Display',sans-serif] font-light opacity-50 text-[25px] tracking-[-1.5px] leading-[0.87]">
+                  <p className={`font-['Inter_Display',sans-serif] font-light opacity-50 leading-[0.87] ${compact ? "text-[18px] tracking-[-1px]" : "text-[25px] tracking-[-1.5px]"}`}>
                     (Links)
                   </p>
-                  <sup className="font-['Inter_Display',sans-serif] font-medium opacity-50 text-[12px] tracking-[-0.24px] mt-[4px]">
+                  <sup className={`font-['Inter_Display',sans-serif] font-medium opacity-50 tracking-[-0.24px] ${compact ? "text-[10px] mt-[2px]" : "text-[12px] mt-[4px]"}`}>
                     06
                   </sup>
                 </div>
 
                 {/* Links column — Uses normal document flow natively forcing scrolling logic instead of strict overlapping boundaries */}
-                <div className={`w-full flex flex-col pb-8 ${compact ? "px-5 sm:px-8" : "pl-[41%] pr-[44px]"}`}>
+                <div className={`w-full flex flex-col ${compact ? "px-5 sm:px-8 pb-2" : "pb-8 pl-[41%] pr-[44px]"}`}>
                   {menuLinks.map((link, idx) => (
                     <motion.div
                       key={link.num}
@@ -323,15 +323,15 @@ export function Navbar() {
                       className="flex flex-col w-full group cursor-pointer"
                       onClick={(e) => handleLinkClick(e, link.target)}
                     >
-                      <div className="flex items-center justify-between w-full py-[18px]">
+                      <div className={`flex items-center justify-between w-full ${compact ? "py-[11px]" : "py-[18px]"}`}>
                         {/* Number + label side by side */}
-                        <div className={`flex items-center ${compact ? "gap-6" : "gap-[48px]"}`}>
-                          <p className="font-['Inter_Display',sans-serif] font-normal opacity-50 text-[30px] text-black tracking-[-1.8px] group-hover:opacity-100 transition-opacity duration-200 w-[72px] shrink-0">
+                        <div className={`flex items-center ${compact ? "gap-4" : "gap-[48px]"}`}>
+                          <p className={`font-['Inter_Display',sans-serif] font-normal opacity-50 text-black group-hover:opacity-100 transition-opacity duration-200 shrink-0 ${compact ? "text-[22px] tracking-[-1.2px] w-[50px]" : "text-[30px] tracking-[-1.8px] w-[72px]"}`}>
                             {link.num}
                           </p>
                           {/* Label slides right on hover */}
                           <div className="relative">
-                            <p className="font-['Inter_Display',sans-serif] font-normal text-[30px] text-black tracking-[-1.8px] whitespace-nowrap transform transition-transform duration-300 ease-out group-hover:translate-x-2">
+                            <p className={`font-['Inter_Display',sans-serif] font-normal text-black whitespace-nowrap transform ${compact ? "text-[22px] tracking-[-1.2px]" : "text-[30px] tracking-[-1.8px]"} transition-transform duration-300 ease-out group-hover:translate-x-2`}>
                               {link.label}
                             </p>
                           </div>
@@ -355,7 +355,26 @@ export function Navbar() {
               </div>
 
                 {/* Bottom bar — (Social Media) label left, social links in middle column, ©2026 right */}
-              <div className={compact ? "px-5 sm:px-8 pb-8 pt-5 flex flex-col gap-4 relative shrink-0" : "px-[49px] pb-[30px] pt-[20px] flex items-end justify-between relative shrink-0"}>
+              <div className={compact ? "px-5 sm:px-8 pb-8 pt-4 flex items-end justify-between relative shrink-0" : "px-[49px] pb-[30px] pt-[20px] flex items-end justify-between relative shrink-0"}>
+                {compact ? (
+                  /* Compact: label + links stacked tightly on the left, bottom-aligned with ©2026 on the right */
+                  <>
+                    <div className="flex flex-col gap-3">
+                      <p className="font-['Inter_Display',sans-serif] font-light leading-[0.87] opacity-50 text-[18px] text-black tracking-[-1px] whitespace-nowrap">
+                        (Social Media)
+                      </p>
+                      <div className="flex flex-col gap-[7px] font-['Inter_Display',sans-serif] text-[15px] text-black tracking-[-0.8px] leading-[0.95]">
+                        <a href="https://www.instagram.com/ragavwithouttheh" target="_blank" rel="noopener noreferrer">Instagram — Personal</a>
+                        <a href="https://www.instagram.com/rgxv.ui" target="_blank" rel="noopener noreferrer">Instagram — Art</a>
+                        <a href="https://open.spotify.com/user/61ea69ooda9ch57149ylpfeh9?si=6f37d19b5ef7493b" target="_blank" rel="noopener noreferrer">Spotify</a>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 opacity-50">
+                      <span className="font-['Inter_Display',sans-serif] font-light text-[14px] leading-[0.87] tracking-[-0.8px]">©</span>
+                      <span className="font-['Inter_Display',sans-serif] font-light text-[18px] leading-[0.87] tracking-[-1px]">2026</span>
+                    </div>
+                  </>
+                ) : (<>
 
                 {/* (Social Media) label — left column */}
                 <p className="font-['Inter_Display',sans-serif] font-light leading-[0.87] opacity-50 text-[25px] text-black tracking-[-1.5px] whitespace-nowrap">
@@ -377,6 +396,7 @@ export function Navbar() {
                   <span className="font-['Inter_Display',sans-serif] font-light text-[18.667px] leading-[0.87] tracking-[-1.12px]">©</span>
                   <span className="font-['Inter_Display',sans-serif] font-light text-[25px] leading-[0.87] tracking-[-1.5px]">2026</span>
                 </div>
+                </>)}
               </div>
             </motion.div>
           </>
