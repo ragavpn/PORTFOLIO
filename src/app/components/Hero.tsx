@@ -53,18 +53,7 @@ export function Hero() {
   return (
     <section
       id="hero-section"
-      className={`relative w-full bg-[#fffcf3] z-20 ${compact ? "block" : "flex items-center justify-center min-h-screen"}`}
-      style={
-        compact
-          ? {
-              /* Title's vertical centre sits at the exact centre of the first screen; the
-                 section then ends just below the tagline so About follows straight on
-                 instead of leaving half a screen of empty space. Title box height =
-                 rendered width × (310.012 / 1189.46) minus the SVG's -10px top/bottom margins. */
-              paddingTop: "calc(50svh - (min(86vw, 820px) * 0.26063 - 20px) / 2)",
-            }
-          : undefined
-      }
+      className={`relative w-full bg-[#fffcf3] z-20 flex items-center justify-center ${compact ? "min-h-[100svh]" : "min-h-screen"}`}
     >
       <div className={`relative flex flex-col items-center justify-center text-center z-10 w-full px-4 ${compact ? "" : "pt-20"}`}>
 
@@ -172,9 +161,9 @@ export function Hero() {
               </div>
             </div>
 
-            {/* Sub-text — sits below the title, in flow so the section ends right after it */}
+            {/* Sub-text — hangs below the title */}
             <div
-              className={`relative left-1/2 -translate-x-1/2 mt-[14px] sm:mt-[20px] w-[90vw] max-w-[820px] flex flex-col items-center text-center text-[#090909] uppercase z-20`}
+              className={`absolute left-1/2 -translate-x-1/2 top-full mt-[14px] sm:mt-[20px] w-[90vw] max-w-[820px] flex flex-col items-center text-center text-[#090909] uppercase z-20`}
             >
               <div
                 className={baseTransition}

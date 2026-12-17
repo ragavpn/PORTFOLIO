@@ -936,13 +936,16 @@ function ArtCompact() {
   const stepX = (fanW - cardW) / 6;
   const stepY = stepX * 0.62;
   const fanH = CARD_NATIVE_H * k + 6 * stepY;
+  /** Fixed box height that fits both the deck and the row, so opening the row never
+      resizes the section (which would rescale the background artwork). */
+  const paintingsH = Math.max(fanH, rowCardH + 40);
   const serif = "font-['Instrument_Serif',serif] opacity-50 tracking-[-0.03em]";
   const script = "font-['Sloop_Script',cursive] text-[1.06em]";
 
   return (
     <section id="art-trail-zone" className="bg-[#fffcf3] relative w-full pt-20 sm:pt-28 overflow-x-clip">
       <div className="absolute inset-x-0 top-[4%] h-[55%] opacity-40 pointer-events-none overflow-hidden" data-name="Background">
-        <img alt="" src={imgBackground} className="absolute left-1/2 top-0 -translate-x-1/2 h-full w-auto max-w-none" />
+        <img alt="" src={imgBackground} className="absolute left-1/2 top-0 h-full w-auto max-w-none" style={{ transform: "translateX(calc(-50% - 100px))" }} />
       </div>
       <div ref={trailLayerRef} className="absolute inset-0 pointer-events-none z-30" />
 
@@ -967,15 +970,16 @@ function ArtCompact() {
              folds it back into the deck, and only another tap opens it again. */}
       <div
         className="relative z-10 mt-10 sm:mt-14 w-full cursor-pointer"
-        style={{ height: rowOpen ? Math.max(fanH, rowCardH + 40) : fanH, transition: "height 450ms cubic-bezier(0.25, 0.46, 0.45, 0.94)" }}
+        style={{ height: paintingsH }}
         onClick={() => { if (!rowOpen) setRowOpen(true); }}
         data-name="Paintings"
       >
       {/* Paintings — same "cards expand" deck as desktop: a stacked, fanned pile that
             deals out along a diagonal when it scrolls into view (and re-stacks when it leaves). */}
         <div
-          className="absolute left-1/2 top-0"
+          className="absolute left-1/2"
           style={{
+            top: (paintingsH - fanH) / 2,
             width: fanW,
             height: fanH,
             opacity: rowOpen ? 0 : 1,
