@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/cooklikeanadultcuziguessyouareone/img/egg.webp">
+<script>/* pictures are found relative to this folder, so the address needs its last slash */if(!location.pathname.endsWith("/"))history.replaceState(null,"",location.pathname+"/"+location.search+location.hash)</script>
+<title>Belt &amp; Bowl</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=DM+Mono:wght@400;500&family=Gasoek+One&family=Archivo:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/cooklikeanadultcuziguessyouareone/style.css">
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute"><filter id="rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".028" numOctaves="3" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="9" result="s"/><feTurbulence type="fractalNoise" baseFrequency=".007 .24" numOctaves="3" seed="9" result="m"/><feColorMatrix in="m" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -11 8.7" result="k"/><feComposite in="s" in2="k" operator="in"/></filter></svg>
+
+<main id="tray" class="view" hidden aria-label="Your tray">
+  <div id="stage" class="stage">
+    <div class="shk">
+      <img class="wall" src="/cooklikeanadultcuziguessyouareone/img/wall1.jpg" alt="">
+      <div class="ringbox"><img id="ring" src="/cooklikeanadultcuziguessyouareone/img/ring1.webp" alt=""></div>
+      <div id="belt" role="group" aria-label="What you have"></div>
+      <h1 class="sr">Belt &amp; Bowl: fill your tray</h1>
+      <div id="trayspot"></div>
+      <div id="finale"></div>
+      <div id="homesign"></div>
+      <div id="slip1"></div>
+      <div id="slip2"></div>
+    </div>
+  </div>
+</main>
+
+<main id="pantry" class="view" hidden aria-label="Pantry">
+  <h1 class="sr">Pantry</h1>
+  <img class="wall" src="/cooklikeanadultcuziguessyouareone/img/wall1.jpg" alt="">
+  <div id="cupscroll" tabindex="-1"><div id="cup"></div></div>
+  <div id="pantryui"></div>
+</main>
+
+<main id="recipes" class="view page wallpage" hidden aria-label="Recipes"></main>
+<main id="recipe" class="view page" hidden aria-label="Recipe"></main>
+<main id="add" class="view page wallpage" hidden aria-label="Add a recipe"></main>
+
+<main id="signin" class="view page wallpage" hidden aria-label="Sign in"></main>
+
+<a id="me" href="#signin" aria-label="Your account"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20.5c1-4.5 4-6.5 8-6.5s7 2 8 6.5"/></svg></a>
+<div id="timers" aria-live="polite"></div>
+<nav id="dock" aria-label="Main"></nav>
+<div id="toast" role="status"></div>
+<div id="veil" hidden></div>
+<section id="panel" role="dialog" aria-modal="true" aria-labelledby="ptitle" hidden></section>
+<section id="live" role="dialog" aria-label="Live kitchen" hidden></section>
+<input type="file" id="shots" accept="image/*" multiple hidden>
+<input type="file" id="one" accept="image/*" hidden>
+<script src="/cooklikeanadultcuziguessyouareone/data.js"></script>
+<script src="/cooklikeanadultcuziguessyouareone/recipes.js"></script>
+<script src="/cooklikeanadultcuziguessyouareone/app.js"></script>
+</body>
+</html>
