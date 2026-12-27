@@ -74,7 +74,7 @@ async function connectLive() {
     BB.owner = !!e && e === BB.email; document.body.classList.toggle('owner', BB.owner); caps.keep = BB.owner ? BB.keep : null;
     caps.hear = BB.owner ? BB.hear || null : null; caps.say = BB.say || null;
     if (!BB.owner) { caps.think = null; caps.see = 0; }
-    else if (!was) BB.claudeReady().then(ok => { if (!ok || !BB.owner) return; caps.think = BB.think; caps.see = 8; drawDock(); if (view === 'pantry') drawPantryUi(); if (view === 'add' && !$('#rname')?.value) { $('#add').innerHTML = ''; drawAdd(); } });
+    else if (!was) BB.chefReady?.(), BB.claudeReady().then(ok => { if (!ok || !BB.owner) return; caps.think = BB.think; caps.see = 8; drawDock(); if (view === 'pantry') drawPantryUi(); if (view === 'add' && !$('#rname')?.value) { $('#add').innerHTML = ''; drawAdd(); } });
     if (e && !BB.owner) { await sb.auth.signOut(); waitlist(s.user.email, s.user.user_metadata?.full_name || ''); }
     if (BB.owner) { Object.keys(waiting).forEach(push); if (!was) pull(true); }
     if (was !== BB.owner) { refresh(); drawDock(); }

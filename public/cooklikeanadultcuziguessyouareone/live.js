@@ -38,9 +38,26 @@
       stop: () => new Promise(yes => { if (!rec) return yes(); ended = yes; try { rec.stop(); } catch { yes(); } })
     };
   }
-  if ('speechSynthesis' in window) BB.say = {
+  const plain = 'speechSynthesis' in window ? {
     speak: text => new Promise(yes => { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = navigator.language || 'en-US'; u.onend = u.onerror = () => yes(); speechSynthesis.speak(u); }),
     stop: () => speechSynthesis.cancel()
+  } : null;
+  /* for the owner, answers are read in the "Belt & Bowl Chef" voice through the Supabase function "voice" (ElevenLabs);
+     if that fails for any reason, the browser's own voice reads it instead */
+  let chef = false, playing = null;
+  async function chefSay(text) {
+    const { data } = await sb.auth.getSession(), t = data.session?.access_token; if (!t) throw new Error('signed out');
+    const r = await fetch(`${CFG.url}/functions/v1/voice`, { method: 'POST', headers: { Authorization: 'Bearer ' + t, apikey: CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+    if (!r.ok) throw new Error('voice ' + r.status);
+    const url = URL.createObjectURL(await r.blob()), a = new Audio(url);
+    return new Promise(yes => { const end = () => { URL.revokeObjectURL(url); if (playing === a) playing = null; yes(); }; playing = a; a.onended = a.onerror = a.onpause = end; a.play().catch(end); });
+  }
+  BB.chefReady = async () => { try { const { data } = await sb.auth.getSession(), t = data.session?.access_token; if (!t) return (chef = false);
+    const r = await fetch(`${CFG.url}/functions/v1/voice`, { method: 'POST', headers: { Authorization: 'Bearer ' + t, apikey: CFG.key, 'Content-Type': 'application/json' }, body: '{"ping":true}' });
+    return (chef = r.ok && !!(await r.json()).ready); } catch { return (chef = false); } };
+  BB.say = {
+    speak: async text => { if (chef && BB.owner) { try { return await chefSay(text); } catch {} } return plain?.speak(text); },
+    stop: () => { playing?.pause(); plain?.stop(); }
   };
 
   /* Claude, for the owner only: the page runs the conversation and its tools, and the Supabase function "kitchen"
