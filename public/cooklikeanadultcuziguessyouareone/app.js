@@ -245,7 +245,7 @@ let tray = [], beltItems = [], spin = 0, speed = 0, L = {}, whip = 0, landed = n
 const STEP = 22.5;
 function layout() {
   const w = innerWidth, h = innerHeight, phone = w < 900 && w / h < 1.15;
-  const s = phone ? Math.min(w / 420, h / 740) : Math.min(w / 1240, h / 790), W = w / s, H = h / s;
+  const s = phone ? (w <= 640 && LIVE ? Math.min(w / 450, h / 810) : Math.min(w / 420, h / 740)) : Math.min(w / 1240, h / 790), W = w / s, H = h / s;
   L = phone ? { phone, s, W, H, S: 372, cx: W / 2, cy: Math.max(204, H * .27), b: 104 } : { phone, s, W, H, S: 560, cx: W / 2 + 6, cy: H / 2 - 24, b: 118, R: 1200, rx: -262 };
   L.dock = (w <= 640 && LIVE ? 134 : 84) / s;
 }
