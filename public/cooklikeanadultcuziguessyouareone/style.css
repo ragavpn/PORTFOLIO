@@ -596,8 +596,10 @@ html.live body:not(.owner) [data-sug]{opacity:.5;cursor:not-allowed}
 .rjx{position:absolute;right:6px;top:4px;width:30px;height:30px;font-size:22px;line-height:1;color:#6b5a45}
 
 /* long ingredient names wrap and the belt grows to fit */
-.ingbelt>*{max-width:160px}
-.ingbelt .strip{white-space:normal;max-width:150px;line-height:19px;padding:5px 12px 4px;text-wrap:balance}
+.ingbelt{gap:30px}
+.ingbelt>*{flex:1 0 176px;max-width:200px}
+.ingbelt .strip{white-space:normal;max-width:190px;line-height:19px;padding:5px 12px 4px;text-wrap:balance;display:-webkit-inline-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+@media (max-width:640px){.ingbelt{gap:20px}.ingbelt>*{flex-basis:138px;max-width:150px}.ingbelt .strip{max-width:146px;font-size:13px;line-height:17px}}
 
 /* wall polaroids: the recipe's name over the date */
 .pol em b{display:block;font-weight:400;white-space:normal;text-wrap:balance;line-height:.92;margin-bottom:.14em}
