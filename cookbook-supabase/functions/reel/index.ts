@@ -71,7 +71,7 @@ Write everything in your own words, never copying the caption's sentences. Keep 
 - name: plain dish name, sentence case, under 40 characters. title: the same name split into 2 or 3 short lines for a poster.
 - cui: the cuisine in one or two words. time: total minutes. serves: people.
 - style: "glass" for drinks, "plate" for wraps, burgers, rolls, sandwiches, cakes or bakes served as pieces, otherwise "pan".
-- ing: every ingredient. id is one of these pantry ids when it is the same thing: ${BASE}. Otherwise id is "x-" plus the ingredient in lowercase words joined by hyphens, e.g. "x-soy-sauce". name is how a shopping list would say it. cat is its kind.
+- ing: every ingredient, leaving out water and salt or pepper that is only used to season. id is one of these pantry ids when it is the same thing: ${BASE}. Otherwise id is "x-" plus the ingredient in lowercase words joined by hyphens, e.g. "x-soy-sauce". name is how a shopping list would say it. cat is its kind.
 - steps: 3 to 7 steps. h is a heading of one to three words. t is one or two short sentences. min is the minutes the step takes if the text says or it is obvious, else 0. use lists the ids of the ingredients that step adds. frame is the number of the frame that best shows how the food should look at the end of that step, or -1 if none shows it.
 
 Caption and method:

@@ -84,8 +84,9 @@ async function connectLive() {
   sb.auth.onAuthStateChange((ev, s) => { if (ev !== 'INITIAL_SESSION') setTimeout(() => who(s), 0); });
   await pull(true); addEventListener('focus', () => pull());
 }
-let pulled = 0;
-async function pull(now) {
+let pulled = 0, pulledOnce = false;
+async function pull(now) { try { await pullDocs(now); } finally { if (!pulledOnce) { pulledOnce = true; if (view === 'recipe' && !recipe(cur)) location.hash = 'recipes'; else if (view === 'recipe') drawRecipe(); } } }
+async function pullDocs(now) {
   if (!now && Date.now() - pulled < 20000) return; pulled = Date.now();
   const { data, error } = await BB.sb.from('docs').select('id,data');
   if (error) return;
@@ -637,7 +638,7 @@ $('#recipes').addEventListener('click', e => { const t = e.target.closest('butto
 /* ================= one recipe ================= */
 let cur = null, step = 0;
 function drawRecipe() {
-  const r = recipe(cur); if (!r) { location.hash = 'recipes'; return; }
+  const r = recipe(cur); if (!r) { if (!LIVE || pulledOnce) location.hash = 'recipes'; return; }   // a recipe only the database has yet: wait for the first pull
   step = clamp(0, step, r.steps.length - 1);
   const m = marks(r.id), ph = photo(r), phone = innerWidth <= 820, D = phone ? Math.min(innerWidth * .98, 480) : Math.min(innerWidth * .47, innerHeight * .9, 780), t = r.title || [r.name];
   const tw = phone ? Math.min(560, innerWidth * .96 - 32) - 44 : Math.min(700, innerWidth * .54) * .86;
