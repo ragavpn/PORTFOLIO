@@ -604,10 +604,6 @@ $('#panel').addEventListener('click', e => {
   else if ('putin' in d) putShots();
   else if (d.sug) { if (caps.think) askKitchen(t.textContent); else toast(lockNote()); }
   else if ('golive' in d) openLive();
-  else if ('reelgo' in d) { const u = $('#reelurl'); if (u?.value.trim()) reelGo({ action: 'start', url: u.value.trim() }, 'On it. This takes two or three minutes').then(r => { if (!r.error) u.value = ''; }); else u?.focus(); }
-  else if (d.reelmethod) { const x = document.querySelector(`[data-reeltext="${d.reelmethod}"]`); reelGo({ action: 'method', job: d.reelmethod, text: x?.value || '' }, 'Writing it now'); }
-  else if (d.reelretry) reelGo({ action: 'retry', job: d.reelretry }, 'Trying again');
-  else if (d.reeldrop) reelGo({ action: 'drop', job: d.reeldrop });
   else if ('fresh' in d) { abort?.abort(); talk = []; put('c-now', { m: [] }); askPanel(); }
 });
 
@@ -804,6 +800,11 @@ function wrapTitle(n) { const w = n.split(/\s+/), k = Math.min(3, w.length), o =
 $('#add').addEventListener('change', async e => { if (e.target.id !== 'rphoto' || !e.target.files[0]) return; try { draftPhoto = await printed(e.target.files[0]); const i = $('#rthumb'); i.src = URL.createObjectURL(draftPhoto); i.hidden = false; } catch { $('#rmsg').textContent = 'That picture would not open. Try a JPEG or PNG.'; } });
 $('#add').addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
+  const d = t.dataset;
+  if ('reelgo' in d) { const u = $('#reelurl'); if (u?.value.trim()) reelGo({ action: 'start', url: u.value.trim() }, 'On it. This takes two or three minutes').then(r => { if (!r.error) u.value = ''; }); else u?.focus(); return; }
+  if (d.reelmethod) { const x = document.querySelector(`[data-reeltext="${d.reelmethod}"]`); reelGo({ action: 'method', job: d.reelmethod, text: x?.value || '' }, 'Writing it now'); return; }
+  if (d.reelretry) { reelGo({ action: 'retry', job: d.reelretry }, 'Trying again'); return; }
+  if (d.reeldrop) { t.disabled = true; t.closest('li')?.remove(); reelGo({ action: 'drop', job: d.reeldrop }); return; }
   if (t.dataset.dictate) dictate(t, $('#' + t.dataset.dictate));
   if ('tidy' in t.dataset) {
     const txt = $('#dump').value.trim(), msg = $('#tidymsg'); if (!txt) { msg.textContent = 'Tell me something first.'; return; }
