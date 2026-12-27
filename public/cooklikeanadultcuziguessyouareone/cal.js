@@ -77,3 +77,13 @@
   addEventListener('resize', close);
   document.addEventListener('scroll', e => { if (pop && !pop.contains(e.target)) close(); }, true);
 })();
+
+/* the note on what the site is: open for 5 seconds, then it folds into an i */
+(() => {
+  const a = document.getElementById('about'); if (!a) return;
+  const i = a.querySelector('.abouti'), x = a.querySelector('.aboutx'); let t = 0;
+  const shut = () => { clearTimeout(t); a.classList.remove('open'); i.setAttribute('aria-expanded', 'false'); };
+  const show = () => { clearTimeout(t); a.classList.add('open'); i.setAttribute('aria-expanded', 'true'); t = setTimeout(shut, 5000); };
+  i.addEventListener('click', show); x.addEventListener('click', () => { shut(); i.focus({ preventScroll: true }); });
+  show();
+})();
