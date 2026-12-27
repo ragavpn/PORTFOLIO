@@ -26,6 +26,17 @@ const now = () => new Date().toISOString();
 const slug = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48) || "reel";
 const codeOf = (u: string) => (u.match(/instagram\.com\/(?:[A-Za-z0-9_.]+\/)?(?:reel|reels|p)\/([A-Za-z0-9_-]{5,40})/) || [])[1] || "";
 
+// the ingredient bowls the site already has pictures for, by name (DRAWN.x in reels.js)
+let drawnCache: Set<string> | null = null;
+async function drawn() {
+  if (drawnCache) return drawnCache;
+  try {
+    const t = await (await fetch("https://ragavwithouttheh.work/cooklikeanadultcuziguessyouareone/reels.js")).text();
+    drawnCache = new Set(JSON.parse(t.match(/const DRAWN = (\{[\s\S]*?\});/)![1]).x.filter((x: string) => !x.startsWith("b_")));
+  } catch { drawnCache = new Set(); }
+  return drawnCache;
+}
+
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const setJob = (id: string, v: Record<string, unknown>) => db.from("reel_jobs").update({ ...v, updated_at: now() }).eq("id", id);
 
@@ -61,7 +72,7 @@ const SCHEMA = {
   },
 };
 
-const PROMPT = (text: string, handle: string, n: number) => `You turn a cooking reel into a recipe card for a personal cookbook.
+const PROMPT = (text: string, handle: string, n: number, pics: string) => `You turn a cooking reel into a recipe card for a personal cookbook.
 
 Below is the reel's caption${handle ? ` from @${handle}` : ""}, and possibly a method the owner pasted. ${n} frames from the video follow, numbered 0 to ${n - 1} in time order.
 
@@ -71,7 +82,7 @@ Write everything in your own words, never copying the caption's sentences. Keep 
 - name: plain dish name, sentence case, under 40 characters. title: the same name split into 2 or 3 short lines for a poster.
 - cui: the cuisine in one or two words. time: total minutes. serves: people.
 - style: "glass" for drinks, "plate" for wraps, burgers, rolls, sandwiches, cakes or bakes served as pieces, otherwise "pan".
-- ing: every ingredient, leaving out water and salt or pepper that is only used to season. id is one of these pantry ids when it is the same thing: ${BASE}. Otherwise id is "x-" plus the ingredient in lowercase words joined by hyphens, e.g. "x-soy-sauce". name is how a shopping list would say it. cat is its kind.
+- ing: every ingredient, leaving out water and salt or pepper that is only used to season. id is one of these pantry ids when it is the same thing: ${BASE}. Otherwise, if it is the same thing as one of these ingredients that already have pictures, id is "x-" plus that name: ${pics}. Otherwise id is "x-" plus the ingredient in lowercase words joined by hyphens, e.g. "x-soy-sauce". name is how a shopping list would say it. cat is its kind.
 - steps: 3 to 7 steps. h is a heading of one to three words. t is one or two short sentences. min is the minutes the step takes if the text says or it is obvious, else 0. use lists the ids of the ingredients that step adds. frame is the number of the frame that best shows how the food should look at the end of that step, or -1 if none shows it.
 
 Caption and method:
@@ -103,7 +114,7 @@ async function writeRecipe(id: string, text: string) {
       output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      messages: [{ role: "user", content: [{ type: "text", text: PROMPT(text, job.handle || "", frames.length) }, ...imgs] }],
+      messages: [{ role: "user", content: [{ type: "text", text: PROMPT(text, job.handle || "", frames.length, [...(await drawn())].join(", ")) }, ...imgs] }],
     } as any);
     if (r.stop_reason !== "end_turn") throw new Error(`stop ${r.stop_reason}`);
     out = JSON.parse(r.content.filter((c: any) => c.type === "text").map((c: any) => c.text).join(""));
@@ -131,6 +142,14 @@ async function writeRecipe(id: string, text: string) {
   const ins = await db.from("docs").upsert({ id: docId, data, updated_at: now() });
   if (ins.error) { await setJob(id, { status: "failed", note: "Couldn't save the recipe." }); return; }
   await db.from("pic_queue").upsert({ doc_id: docId, dish: out.name, style: out.style, status: "waiting", tries: 0, updated_at: now() });
+  // a bowl picture for each ingredient the site has never drawn, made by the same Brave script
+  const have = await drawn();
+  for (const [xid, , nm] of ing as string[][]) {
+    if (base.has(xid) || have.has(xid.slice(2)) || have.has(slug(nm))) continue;
+    const { data: known } = await db.from("docs").select("data").eq("id", `i-${xid}`).maybeSingle();
+    if (known?.data?.pic || known?.data?.as) continue;
+    await db.from("pic_queue").upsert({ doc_id: `i-${xid}`, dish: nm.toLowerCase(), style: "bowl", status: "waiting", tries: 0, updated_at: now() }, { onConflict: "doc_id", ignoreDuplicates: true });
+  }
   const unused = frames.filter((p) => !looks.includes(p));
   if (unused.length) await db.storage.from("pics").remove(unused);
   await setJob(id, { status: "done", doc_id: docId, frames: looks.filter(Boolean), note: null });

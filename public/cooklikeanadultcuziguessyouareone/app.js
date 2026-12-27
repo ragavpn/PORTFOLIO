@@ -141,8 +141,8 @@ function info(id, name) {
   const k = INGREDIENTS[id];
   if (k) return { id, n: k.n, c: get('i-' + id)?.c || k.c, img: xs.has('b_' + id) ? xs.get('b_' + id) : `img/${k.img || id}.webp`, jar: k.jar };
   const d = get('i-' + id), w = wanted()[id], n = d?.n || w?.[0] || name || id.replace(/^x-/, '').replace(/-/g, ' '), c = d?.c || w?.[1] || aisleFor(n);
-  const own = xs.has(id) ? id : xs.has(slug(n)) ? slug(n) : null;
-  return { id, n, c, ...(own ? { img: xs.get(own) } : { img: 'img/empty.webp', letter: n[0] }), jar: FRESH.includes(c) ? null : ['j_any', 116, 150], own: true };
+  const bare = id.replace(/^x-/, ''), own = xs.has(id) ? id : xs.has(slug(n)) ? slug(n) : xs.has(bare) ? bare : xs.has(d?.as) ? d.as : null;   // d.as: drawn under another name; d.pic: a bowl Gemini made for it
+  return { id, n, c, ...(d?.pic ? { img: blobUrl(d.pic) } : own ? { img: xs.get(own) } : { img: 'img/empty.webp', letter: n[0] }), jar: FRESH.includes(c) ? null : ['j_any', 116, 150], own: true };
 }
 const have = id => get('p-' + id)?.have ?? (id in INGREDIENTS && !START_WITHOUT.includes(id));
 const got = id => have(id) || (STAND_IN[id] || []).some(have);
