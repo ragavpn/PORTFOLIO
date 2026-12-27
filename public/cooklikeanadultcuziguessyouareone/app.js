@@ -1251,18 +1251,21 @@ document.addEventListener('focusout', e => {
   if (!e.target.matches?.('.rpickq')) return; const q = e.target, box = q.closest('.rpick');
   setTimeout(() => { if (box.contains(document.activeElement)) return; box.querySelector('.rpicklist').hidden = true; q.setAttribute('aria-expanded', 'false'); const h = box.querySelector('input[type=hidden]'); if (!q.value.trim()) { if (h.value) rpickSet(box, ''); } else q.value = h.value ? recipe(h.value)?.name || '' : ''; }, 150);
 });
-/* a picture on the wall without a recipe can be linked to one later */
-dlg.addEventListener('click', e => {
-  const t = e.target.closest('[data-linkr]'), no = e.target.closest('[data-linkno]');
-  if (no) return lookAt(no.dataset.linkno);
-  if (!t) return; const id = t.dataset.linkr;
-  t.closest('.btns').outerHTML = `<div class="linkr"><p class="mo">Which recipe is this?</p>${rpick('linkr-' + id)}<button type="button" class="inkb" data-linkno="${esc(id)}">Cancel</button></div>`;
-  dlg.querySelector('.linkr .rpickq')?.focus();
-});
-document.addEventListener('change', e => {
-  const h = e.target; if (!h.id?.startsWith('linkr-') || !h.value) return; const id = h.id.slice(6), w = get('w-' + id); if (!w) return;
-  if (put('w-' + id, { ...w, r: h.value }) === false) return toast('Sign in to link a recipe');
-  toast('Linked to ' + (recipe(h.value)?.name || 'the recipe')); lookAt(id); if (view === 'wall') drawCollage();
+/* a picture on the wall without a recipe can be linked to one later, in the side panel */
+dlg.addEventListener('click', e => { const t = e.target.closest('[data-linkr]'); if (!t) return; popDown(); linkPanel(t.dataset.linkr); });
+function linkPanel(id) {
+  const p = wallList().find(x => x.id === id); if (!p) return;
+  panel(`<h2 id="ptitle">Link a recipe</h2><div class="snap"><div class="pol"><i><img src="${esc(p.src)}" alt="Your picture"></i><em>${esc(p.date)}</em></div><div>
+    <label>Which recipe is this?${rpick('linkr-' + id)}</label>
+    <button type="button" class="lime" data-linksave="${esc(id)}" style="width:100%" disabled>Save</button></div></div>`);
+  $('#panel .rpickq')?.focus({ preventScroll: true });
+}
+$('#panel').addEventListener('change', e => { const h = e.target; if (!h.id?.startsWith('linkr-')) return; const b = $('#panel [data-linksave]'); if (b) b.disabled = !h.value; });
+$('#panel').addEventListener('click', e => {
+  const b = e.target.closest('[data-linksave]'); if (!b) return; const id = b.dataset.linksave, w = get('w-' + id), r = $('#linkr-' + id)?.value;
+  if (!w || !r) return;
+  if (put('w-' + id, { ...w, r }) === false) return toast('Sign in to link a recipe');
+  shut(); toast('Linked to ' + (recipe(r)?.name || 'the recipe')); if (view === 'wall') drawCollage();
 });
 /* taking the picture: everything can change until it goes up */
 function snapPanel(rid = '') {
