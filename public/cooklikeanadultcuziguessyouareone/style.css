@@ -470,3 +470,7 @@ button.row:hover{text-decoration:line-through}
 #cup.wait{visibility:hidden}.leaf .front{background:linear-gradient(90deg,#22397C,var(--bd))}
 #cuisines .ball{--r:min(30vw,34.5vh);position:absolute;left:50%;top:45.5%;width:calc(var(--r)*2);height:calc(var(--r)*2);margin:calc(var(--r)*-1) 0 0 calc(var(--r)*-1);border-radius:50%;background:radial-gradient(circle at 36% 32%,transparent 55%,rgba(20,42,102,.75)),#2349B4;border:5px solid #1D1A18;box-shadow:-10px 9px 0 6px #C5311B,22px 30px 0 rgba(20,12,6,.36)}#cuisines .names .on{transform:translateY(-5px)}
 @media(max-width:760px){#cuisines .ball{--r:min(42vw,34.5vh)}}
+
+/* ---- phones and tablets ---- */
+@media(max-width:480px){#dock{left:6px;right:6px;transform:none;max-width:none;justify-content:space-between;gap:1px;padding:5px;overflow:visible}#dock a,#dock button{flex:1 1 auto;min-width:0;height:42px;padding:0 3px;font-size:13px;letter-spacing:0}#dock button{margin-left:1px}}
+@media(min-width:761px) and (max-width:1180px){#collage .prn{bottom:calc(84px + env(safe-area-inset-bottom));height:104px;border-radius:16px}#collage .prn .lime{top:36px}#collage .prn u{bottom:9px}#collage .slot{bottom:182px}#wall{padding-bottom:210px}}
