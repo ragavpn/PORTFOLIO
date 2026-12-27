@@ -124,13 +124,3 @@ const RECIPES = [
       { h: 'Drain and squeeze', t: 'Onto paper, salt straight away, lemon over the top.', use: ['lemon'] }],
     alts: [{ step: 2, h: 'Baked', t: 'Brush with oil and bake at 200C for 25 minutes. Turn them halfway.', src: 1 }], src: [['Reel O', '38K'], ['Reel P', '7K']] },
 ];
-
-// Things worth making from what is already on the shelf.
-const DIY = [
-  { n: 'Harissa', need: ['paprika', 'cumin', 'garlic', 'oil'], min: 4, how: ['Toast 1 tsp cumin in a dry pan for 30 seconds.', 'Mix with 3 tbsp paprika, 2 grated garlic cloves and a good pinch of salt.', 'Stir in 5 tbsp olive oil until it is a loose paste.', 'Keep it in the fridge and use it within 3 days.'] },
-  { n: 'Fresh pasta', need: ['flour', 'egg'], min: 45, how: ['Tip 200 g flour into a heap and crack 2 eggs into the middle.', 'Work it into a dough and knead for 8 minutes.', 'Wrap it and rest it for 30 minutes.', 'Roll it thin, cut it, and boil it for 2 minutes.'] },
-  { n: 'Garlic sauce', need: ['garlic', 'oil', 'lemon'], min: 10, how: ['Blend 8 garlic cloves with half a teaspoon of salt.', 'With the blender running, add 200 ml oil in a very thin stream.', 'Loosen it with lemon juice as it thickens.', 'Keep it in the fridge and use it within 3 days.'] },
-  { n: 'Flatbread', need: ['flour', 'oil'], min: 25, how: ['Mix 200 g flour, half a teaspoon of salt, 1 tbsp oil and 110 ml warm water.', 'Knead until smooth and rest for 15 minutes.', 'Roll four thin rounds.', 'Cook in a dry, very hot pan for 2 minutes a side.'] },
-  { n: 'Tomato sauce', need: ['tin', 'garlic', 'oil'], min: 15, how: ['Warm 2 sliced garlic cloves in 3 tbsp oil until just gold.', 'Add a tin of tomatoes and a pinch of salt.', 'Simmer for 12 minutes and crush it smooth.'] },
-  { n: 'Honey dressing', need: ['honey', 'lemon', 'oil'], min: 2, how: ['Put 1 tbsp honey, the juice of a lemon and 5 tbsp oil in a jar.', 'Add a pinch of salt.', 'Shake it hard until it turns cloudy.'] },
-];
