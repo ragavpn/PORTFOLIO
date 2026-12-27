@@ -247,7 +247,7 @@ function layout() {
   const w = innerWidth, h = innerHeight, phone = w < 900 && w / h < 1.15;
   const s = phone ? Math.min(w / 420, h / 740) : Math.min(w / 1240, h / 790), W = w / s, H = h / s;
   L = phone ? { phone, s, W, H, S: 372, cx: W / 2, cy: Math.max(204, H * .27), b: 104 } : { phone, s, W, H, S: 560, cx: W / 2 + 6, cy: H / 2 - 24, b: 118, R: 1200, rx: -262 };
-  L.dock = 84 / s;
+  L.dock = (w <= 640 && LIVE ? 134 : 84) / s;
 }
 function drawHome() {
   layout();
@@ -610,7 +610,7 @@ $('#panel').addEventListener('click', e => {
 /* ================= the wall of recipes ================= */
 let tab = 'all', query = '', most = true, now = [];
 const shown = () => now;
-const card = (r, i = 0) => { const m = marks(r.id), ph = photo(r), t = r.title || [r.name]; return `<article class="card ${SKINS(i)} ${picking?.includes(r.id) ? 'picked' : ''}" data-id="${esc(r.id)}"><h3 style="${fit(t, 54, 200)}">${t.map(esc).join('<br>')}</h3><a class="go2" href="#recipe-${esc(r.id)}" aria-label="${esc(r.name)}, ${r.time} minutes"></a><button type="button" class="star" data-star="${esc(r.id)}" aria-pressed="${!!m.star}" aria-label="Star ${esc(r.name)}">${STAR}</button><div class="art">${ph ? `<img src="${esc(ph)}" alt="" class="${r.asset ? 'own' : ''}">` : mise(r, 300)}</div><span class="strip">${r.time} min</span>${m.tried ? `<span class="stamp">${cooked(r.id) > 1 ? `Cooked ${cooked(r.id)}x` : 'Tried it'}</span>` : m.want ? '<span class="stamp want">Want to try</span>' : ''}</article>`; };
+const card = (r, i = 0) => { const m = marks(r.id), ph = photo(r), t = r.title || [r.name]; return `<article class="card ${SKINS(i)} ${picking?.includes(r.id) ? 'picked' : ''}" data-id="${esc(r.id)}"><h3 style="${innerWidth <= 640 ? fit(t, 30, 118) : fit(t, 54, 200)}">${t.map(esc).join('<br>')}</h3><a class="go2" href="#recipe-${esc(r.id)}" aria-label="${esc(r.name)}, ${r.time} minutes"></a><button type="button" class="star" data-star="${esc(r.id)}" aria-pressed="${!!m.star}" aria-label="Star ${esc(r.name)}">${STAR}</button><div class="art">${ph ? `<img src="${esc(ph)}" alt="" class="${r.asset ? 'own' : ''}">` : mise(r, innerWidth <= 640 ? 168 : 300)}</div><span class="strip">${r.time} min</span>${m.tried ? `<span class="stamp">${cooked(r.id) > 1 ? `Cooked ${cooked(r.id)}x` : 'Tried it'}</span>` : m.want ? '<span class="stamp want">Want to try</span>' : ''}</article>`; };
 function drawRecipes() {
   const all = recipes(), rush = rescues().length;
   const count = { star: 0, want: 0, tried: 0 }; all.forEach(r => { const m = marks(r.id); for (const k in count) if (m[k]) count[k]++; });
