@@ -602,7 +602,7 @@ $('#panel').addEventListener('click', e => {
   else if (d.unshot) { shots.splice(+d.unshot, 1); photoPanel(); }
   else if ('read' in d) readShots();
   else if ('putin' in d) putShots();
-  else if (d.sug) askKitchen(t.textContent);
+  else if (d.sug) { if (caps.think) askKitchen(t.textContent); else toast(lockNote()); }
   else if ('golive' in d) openLive();
   else if ('fresh' in d) { abort?.abort(); talk = []; put('c-now', { m: [] }); askPanel(); }
 });
@@ -816,12 +816,12 @@ async function dictate(btn, box, done) {
 }
 /* ---- one conversation, whether it is spoken or typed ---- */
 let talk = [], abort = null, snap = null;
-const loadTalk = () => { talk = (get('c-now')?.m || []).map(m => ({ ...m })); if ($('#log')) drawLog(); if (live.on) drawLive(); };
+const loadTalk = () => { const bad = talk.at(-1)?.bad ? talk.at(-1) : null; talk = (get('c-now')?.m || []).map(m => ({ ...m })); if (bad && talk.at(-1)?.role === 'user') talk.push(bad); if ($('#log')) drawLog(); if (live.on) drawLive(); };
 const keepTalk = () => put('c-now', { m: talk.filter(m => !m.busy && !m.bad).slice(-40).map(({ role, content }) => ({ role, content: content.slice(0, 1500) })) });
 const SUGG = ['What can I cook in 20 minutes?', 'I just bought lemons and honey', 'What should I use up first?'];
 function askPanel() {
-  panel(`<div id="chat"><h2 id="ptitle">Ask the kitchen</h2><button type="button" class="line goon" data-golive>${MIC} Back to live</button><div id="log" aria-live="polite"></div><form id="ask" class="say"><input id="q" autocomplete="off" placeholder="Ask or tell it something" aria-label="Your message"><button class="lime">Send</button></form></div>`);
-  drawLog(); if (innerWidth > 820) $('#q').focus({ preventScroll: true });
+  panel(`<div id="chat"><h2 id="ptitle">Ask the kitchen</h2><button type="button" class="line goon" data-golive>${MIC} Back to live</button><div id="log" aria-live="polite"></div><form id="ask" class="say"><input id="q" autocomplete="off" placeholder="${caps.think ? 'Ask or tell it something' : esc(lockNote())}" aria-label="Your message"${caps.think ? '' : ' disabled'}><button class="lime"${caps.think ? '' : ' disabled'}>Send</button></form></div>`);
+  drawLog(); if (innerWidth > 820 && caps.think) $('#q').focus({ preventScroll: true });
 }
 function drawLog() {
   const l = $('#log'); if (!l) return;
@@ -851,10 +851,10 @@ async function askKitchen(q, spoken) {
   const sys = `You are the voice of Belt & Bowl, a playful personal cookbook. ${spoken ? 'Your answer is read aloud: one or two short spoken sentences.' : 'Answer in one to three short plain sentences.'} No markdown. Use the tools when the cook wants something done; only say it is done if the tool succeeded. Suggest from their recipes first, and favour what runs out soonest. Never suggest eating something past a use-by date. Be accurate about food safety.\nToday is ${day()}.\nIn stock: ${stock().map(i => info(i).n + (useBy(i) ? ` (date ${useBy(i)})` : '')).join(', ')}.\nRecipes: ${JSON.stringify(rl)}.\nOn screen: ${view === 'recipe' && recipe(cur) ? 'the recipe ' + recipe(cur).name + ', step ' + (step + 1) + ' of ' + recipe(cur).steps.length + ': ' + recipe(cur).steps[step].t : view}.${shot ? '\nA photo from the cook comes with the last message.' : ''}`;
   let said = null;
   try {
-    const past = talk.slice(0, -1).filter(m => m.content && !m.bad).slice(-14).map(({ role, content }) => ({ role, content }));
-    const r = await caps.think([{ role: 'user', content: sys + '\n\nThe conversation follows.' }, { role: 'assistant', content: 'Ready.' }, ...past], { tools: TOOLS, signal: mine.signal, ...(spoken ? { effort: 'low' } : {}), ...(shot ? { images: [shot] } : {}), onText: ({ text }) => { a.content = text; paint(); } });
+    const past = talk.slice(0, -1).filter(m => m.content && !m.bad).slice(-14).map(({ role, content }) => ({ role, content })).reduce((o, m) => { const l = o.at(-1); if (l && l.role === m.role) l.content += '\n' + m.content; else o.push({ ...m }); return o; }, []);
+    const r = await caps.think([{ role: 'user', content: sys + '\n\nThe conversation follows.' }, { role: 'assistant', content: 'Ready.' }, ...past], { tools: TOOLS, signal: mine.signal, ...(spoken && LIVE ? { effort: 'low' } : {}), ...(shot ? { images: [shot] } : {}), onText: ({ text }) => { a.content = text; paint(); } });
     a.content = said = r.text || 'Done.';
-  } catch (x) { a.bad = true; a.content = x?.code === 'cancelled' ? 'Stopped.' : x?.code === 'rate_limited' ? 'Too many asks just now. Try again in a minute.' : x?.code === 'not_granted' ? 'I need your permission to answer. Ask again to allow it.' : 'I lost that one. Try again.'; }
+  } catch (x) { a.bad = true; a.content = x?.code === 'cancelled' ? 'Stopped.' : x?.code === 'rate_limited' ? 'Too many asks just now. Try again in a minute.' : x?.code === 'not_granted' ? 'I need your permission to answer. Ask again to allow it.' : 'I lost that one. Try again.' + (x?.code ? ` (${String(x.code).slice(0, 30)})` : ''); }
   delete a.busy; if (abort === mine) abort = null; if (talk.includes(a)) keepTalk(); paint(); refresh();
   if (!spoken && live.on && live.state === 'think') answer(said);      // typed, then switched to live before it came back
   return said;
@@ -924,7 +924,7 @@ function drawLive() {
   const hearing = live.state === 'listen' && live.heard.trim();
   $('#lme').textContent = hearing ? live.heard : live.state === 'deaf' ? 'The microphone is not available here. Tap Type and carry on in writing.' : live.state === 'locked' ? lockNote() : lastQ?.content || '';
   $('#lsay').textContent = hearing || live.state === 'deaf' || live.state === 'locked' ? '' : lastA ? lastA.content || 'Thinking...' : 'Ask what to cook, tell me what you bought, or say next step.';
-  el.querySelector('[data-l=mic]').setAttribute('aria-label', { listen: 'Finish talking', think: 'Stop', speak: 'Interrupt', idle: 'Talk', deaf: 'Try the microphone', locked: 'Talk (only for the cook)' }[live.state]); el.querySelector('[data-l=mic]').setAttribute('aria-disabled', String(!caps.think)); el.querySelector('[data-l=chat]').hidden = !caps.think;
+  el.querySelector('[data-l=mic]').setAttribute('aria-label', { listen: 'Finish talking', think: 'Stop', speak: 'Interrupt', idle: 'Talk', deaf: 'Try the microphone', locked: 'Talk (only for the cook)' }[live.state]); el.querySelector('[data-l=mic]').setAttribute('aria-disabled', String(!caps.think)); 
   el.querySelector('[data-l=cam]').classList.toggle('on', !!(live.cam || snap)); el.querySelector('[data-l=cam]').hidden = !caps.see;
   $('#lsnap').hidden = !snap;
 }
