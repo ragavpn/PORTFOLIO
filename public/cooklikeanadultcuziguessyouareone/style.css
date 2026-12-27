@@ -478,3 +478,30 @@ button.row:hover{text-decoration:line-through}
 /* ---- the live site: visitors look, only the signed-in owner sees the buttons that change things ---- */
 html.live body:not(.owner) :is([data-star],.keep,[data-delrecipe],[data-mergeon],[data-merge],[data-split],[data-main],[data-towall],[data-done],[data-stock],[data-photos],[data-used],[data-putin],[data-tog],[data-nodemo],#panel .pair,#collage .prn,#collage .slot,.lookpic [data-off]){display:none!important}
 .wait{display:grid;gap:12px;max-width:380px;padding:6px}.wait h2{margin:0;font:400 30px/1 var(--an);text-transform:uppercase}.wait p{margin:0}.wait label{display:grid;gap:4px;font:400 15px/1 var(--an);text-transform:uppercase}.wait input{font:16px 'Archivo',sans-serif;padding:10px;border:2px solid var(--ink);border-radius:4px;background:#fffdf7}.waitmsg{min-height:1.2em;font-size:14px}
+
+/* ---- our own calendar and select arrows ---- */
+.datebox{position:relative;display:block}
+.datebox input[type=date]{padding-right:52px!important}
+input[type=date]::-webkit-calendar-picker-indicator{display:none}
+.calbtn{position:absolute;right:6px;top:50%;translate:0 -50%;display:grid;place-items:center;width:38px;height:38px;border-radius:3px;color:var(--ink);transition:background .15s}
+.calbtn:hover,.calbtn:focus-visible{background:var(--lime)}
+.snap .datebox{margin-top:4px}.snap .datebox input[type=date]{margin-top:0}
+.cal{position:fixed;z-index:200;padding:14px 14px 12px;background:var(--wh) url(img/paper.jpg) 50%/cover;border:2px solid var(--ink);border-radius:4px;box-shadow:6px 8px 0 var(--ink),0 20px 40px rgba(0,0,0,.35);rotate:-.6deg;animation:calin .22s cubic-bezier(.3,1.6,.5,1)}
+@keyframes calin{from{opacity:0;transform:translateY(-6px) scale(.97)}}
+.calhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.calhead b{font:400 24px/1 var(--an);text-transform:uppercase;letter-spacing:.5px;color:var(--rd)}
+.calhead b span{color:var(--ink)}
+.calhead button{width:40px;height:40px;border:2px solid var(--ink);border-radius:3px;font:400 26px/1 var(--an);line-height:34px}
+.calhead button:hover{background:var(--ink);color:var(--wh)}
+.calweek,.caldays{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+.calweek span{font:500 12px/24px var(--mo);text-transform:uppercase;color:#6d5a4c}
+.caldays button{aspect-ratio:1;border-radius:50%;font:500 15px/1 var(--mo);color:var(--ink);transition:background .12s,transform .12s}
+.caldays button:hover:not([disabled]){background:var(--ye);transform:scale(1.08)}
+.caldays button.now{box-shadow:inset 0 0 0 2px var(--ink)}
+.caldays button.on{background:var(--rd);color:var(--wh);box-shadow:none}
+.caldays button[disabled]{opacity:.28;cursor:default}
+.caldays button:focus-visible{outline:2px solid var(--bl);outline-offset:1px}
+.calfoot{display:flex;justify-content:space-between;gap:10px;margin-top:12px}
+.calfoot button{min-height:42px;flex:1;font-size:17px}
+.calfoot button[disabled]{opacity:.4}
+#panel select,.snap select{appearance:none;-webkit-appearance:none;padding-right:44px!important;background-image:linear-gradient(45deg,transparent 50%,var(--ink) 50%),linear-gradient(-45deg,transparent 50%,var(--ink) 50%);background-position:right 22px center,right 15px center;background-size:7px 7px;background-repeat:no-repeat}
