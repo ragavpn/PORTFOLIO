@@ -598,3 +598,7 @@ html.live body:not(.owner) [data-sug]{opacity:.5;cursor:not-allowed}
 /* long ingredient names wrap and the belt grows to fit */
 .ingbelt>*{max-width:160px}
 .ingbelt .strip{white-space:normal;max-width:150px;line-height:19px;padding:5px 12px 4px;text-wrap:balance}
+
+/* wall polaroids: the recipe's name over the date */
+.pol em b{display:block;font-weight:400;white-space:normal;text-wrap:balance;line-height:.92;margin-bottom:.14em}
+.pol em b+span{display:block;font-size:.72em;opacity:.8}
