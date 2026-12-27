@@ -65,7 +65,7 @@ const PROMPT = (text: string, handle: string, n: number) => `You turn a cooking 
 
 Below is the reel's caption${handle ? ` from @${handle}` : ""}, and possibly a method the owner pasted. ${n} frames from the video follow, numbered 0 to ${n - 1} in time order.
 
-Set has_method to true only if the text gives the ingredients and enough of a method to cook the dish. If it doesn't (just a dish name, a story, "recipe in comments", or ingredients with no method), set has_method false, explain in why, and fill the other fields with your best short guesses (empty lists are fine).
+Set has_method to true only if the text gives the ingredients and enough of a method to cook the dish. If it doesn't (just a dish name, a story, "recipe in comments", or ingredients with no method), set has_method false, set why to one plain sentence for the owner saying what is missing, such as "The caption lists the ingredients but not how to cook them.", and fill the other fields with short placeholders (empty lists are fine).
 
 Write everything in your own words, never copying the caption's sentences. Keep the creator's amounts, temperatures and times exactly; never invent an amount (use "to taste" or leave it vague). Use metric where the text does.
 - name: plain dish name, sentence case, under 40 characters. title: the same name split into 2 or 3 short lines for a poster.
