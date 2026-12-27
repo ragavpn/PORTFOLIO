@@ -77,7 +77,7 @@ async function connectLive() {
     else if (!was) BB.claudeReady().then(ok => { if (!ok || !BB.owner) return; caps.think = BB.think; caps.see = 8; drawDock(); if (view === 'pantry') drawPantryUi(); if (view === 'add' && !$('#rname')?.value) { $('#add').innerHTML = ''; drawAdd(); } });
     if (e && !BB.owner) { await sb.auth.signOut(); waitlist(s.user.email, s.user.user_metadata?.full_name || ''); }
     if (BB.owner) { Object.keys(waiting).forEach(push); if (!was) pull(true); }
-    if (was !== BB.owner) { refresh(); drawDock(); if (view === 'add' && !BB.owner) location.hash = 'tray'; }
+    if (was !== BB.owner) { refresh(); drawDock(); }
     if (view === 'signin') drawSeat();
   };
   const { data } = await sb.auth.getSession(); await who(data.session);
@@ -797,6 +797,12 @@ async function printed(f) {
 async function shrink(f, max) { const b = await createImageBitmap(f), k = Math.min(1, max / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = b.width * k; c.height = b.height * k; c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); return new Promise((y, n) => c.toBlob(x => x ? y(x) : n(new Error()), 'image/jpeg', .86)); }
 
 /* ================= talking and showing ================= */
+/* on the live site everyone sees every button, but only the owner's clicks go through (the database refuses the rest anyway) */
+const OWNER_ONLY = '[data-star],.keep,[data-delrecipe],[data-mergeon],[data-merge],[data-split],[data-main],[data-towall],[data-done],[data-stock],[data-photos],[data-used],[data-putin],[data-tog],[data-nodemo],#panel .pair,#collage .prn,#collage .slot,.lookpic [data-off],.lookpic [data-linkr],#add button,#add input[type=file]';
+['click', 'change', 'dragstart'].forEach(k => document.addEventListener(k, e => {
+  if (!LIVE || BB.owner || !e.target.closest?.(OWNER_ONLY)) return;
+  e.preventDefault(); e.stopImmediatePropagation(); if (k === 'click') toast('Only the cook can change things here');
+}, true));
 const caps = { think: null, see: false, hear: null, keep: null, say: null };
 let talking = null;
 async function dictate(btn, box, done) {
@@ -1318,7 +1324,7 @@ document.addEventListener('click', e => { if (!e.target.closest('[data-nodemo]')
 let view = '';
 function drawDock() {
   const on = view === 'recipe' ? 'recipes' : view;
-  $('#dock').innerHTML = [['tray', 'Tray'], ['recipes', 'Recipes'], ['cuisines', 'Cuisines'], ['reels', 'Reels'], ['wall', 'Wall'], ['pantry', 'Pantry'], ...(!LIVE || BB.owner ? [['add', 'Add']] : [])].map(([k, n]) => `<a href="#${k}" ${on === k ? 'aria-current="page"' : ''}>${n}</a>`).join('') + (caps.think || LIVE ? `<button type="button" data-ask aria-label="Talk to the kitchen, live">${MIC}</button>` : '') + (caps.see || LIVE ? `<button type="button" data-shop aria-label="Add food from photos">${CAM}</button>` : '');
+  $('#dock').innerHTML = [['tray', 'Tray'], ['recipes', 'Recipes'], ['cuisines', 'Cuisines'], ['reels', 'Reels'], ['wall', 'Wall'], ['pantry', 'Pantry'], ['add', 'Add']].map(([k, n]) => `<a href="#${k}" ${on === k ? 'aria-current="page"' : ''}>${n}</a>`).join('') + (caps.think || LIVE ? `<button type="button" data-ask aria-label="Talk to the kitchen, live">${MIC}</button>` : '') + (caps.see || LIVE ? `<button type="button" data-shop aria-label="Add food from photos">${CAM}</button>` : '');
 }
 $('#dock').addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return; if ('ask' in t.dataset) openLive(); else if ('shop' in t.dataset) photoPanel(); });
 document.addEventListener('click', e => {
@@ -1335,7 +1341,7 @@ $('#back').addEventListener('click', goBack);
 function go() {
   const to = location.hash, home = trail.at(-2) === to; if (home) trail.pop(); else if (trail.at(-1) !== to) trail.push(to); onPage = to;
   const h = decodeURIComponent(location.hash.slice(1)), was = view;
-  view = h.startsWith('recipe-') ? 'recipe' : ['pantry', 'recipes', 'cuisines', 'reels', 'wall', 'signin'].includes(h) || (h === 'add' && (!LIVE || BB.owner)) ? h : 'tray';
+  view = h.startsWith('recipe-') ? 'recipe' : ['pantry', 'recipes', 'cuisines', 'reels', 'wall', 'signin'].includes(h) || h === 'add' ? h : 'tray';
   for (const v of ['tray', 'pantry', 'recipes', 'recipe', 'cuisines', 'reels', 'wall', 'add', 'signin']) $('#' + v).hidden = v !== view;
   if (was === 'pantry' && view !== 'pantry') resetPantry();
   if (view === 'recipe') { const id = h.slice(7); if (!keepStep && id !== cur) step = 0; keepStep = false; cur = id; drawRecipe(); }

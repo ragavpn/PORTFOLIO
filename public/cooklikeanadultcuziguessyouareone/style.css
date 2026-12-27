@@ -477,7 +477,7 @@ button.row:hover{text-decoration:line-through}
 @media(min-width:761px) and (max-width:1180px){#collage .prn{bottom:calc(84px + env(safe-area-inset-bottom));height:104px;border-radius:16px}#collage .prn .lime{top:36px}#collage .prn u{bottom:9px}#collage .slot{bottom:182px}#wall{padding-bottom:210px}}
 
 /* ---- the live site: visitors look, only the signed-in owner sees the buttons that change things ---- */
-html.live body:not(.owner) :is([data-star],.keep,[data-delrecipe],[data-mergeon],[data-merge],[data-split],[data-main],[data-towall],[data-done],[data-stock],[data-photos],[data-used],[data-putin],[data-tog],[data-nodemo],#panel .pair,#collage .prn,#collage .slot,.lookpic [data-off],.lookpic [data-linkr]){display:none!important}
+html.live body:not(.owner) :is([data-star],.keep,[data-delrecipe],[data-mergeon],[data-merge],[data-split],[data-main],[data-towall],[data-done],[data-stock],[data-photos],[data-used],[data-putin],[data-tog],[data-nodemo],#panel .pair,#collage .prn,#collage .slot,.lookpic [data-off],.lookpic [data-linkr],#add button,#add input[type=file]){opacity:.5;cursor:not-allowed!important;filter:saturate(.6)}
 .wait{display:grid;gap:12px;max-width:380px;padding:6px}.wait h2{margin:0;font:400 30px/1 var(--an);text-transform:uppercase}.wait p{margin:0}.wait label{display:grid;gap:4px;font:400 15px/1 var(--an);text-transform:uppercase}.wait input{font:16px 'Archivo',sans-serif;padding:10px;border:2px solid var(--ink);border-radius:4px;background:#fffdf7}.waitmsg{min-height:1.2em;font-size:14px}
 
 /* ---- our own calendar and select arrows ---- */
