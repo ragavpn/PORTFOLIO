@@ -42,7 +42,7 @@
     speak: text => new Promise(yes => { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = navigator.language || 'en-US'; u.onend = u.onerror = () => yes(); speechSynthesis.speak(u); }),
     stop: () => speechSynthesis.cancel()
   } : null;
-  /* for the owner, answers are read in the "Belt & Bowl Chef" voice through the Supabase function "voice" (ElevenLabs);
+  /* for the owner, answers are read in the chef voice through the Supabase function "voice" (ElevenLabs);
      if that fails for any reason, the browser's own voice reads it instead */
   let chef = false, playing = null;
   async function chefSay(text) {

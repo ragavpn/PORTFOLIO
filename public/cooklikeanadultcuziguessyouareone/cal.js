@@ -1,4 +1,4 @@
-/* Belt & Bowl's own calendar for every date box: the box still holds the date, this only picks it */
+/* The cookbook's own calendar for every date box: the box still holds the date, this only picks it */
 (() => {
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const DAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];

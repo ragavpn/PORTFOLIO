@@ -1,4 +1,4 @@
-// Emails the owner when someone joins the Belt & Bowl waitlist. Called by a database webhook on new waitlist rows.
+// Emails the owner when someone joins the cooklikeanadultcuziguessyouareone waitlist. Called by a database webhook on new waitlist rows.
 // It looks the row up itself and marks it, so calling it by hand can't send made-up emails or send twice.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -19,10 +19,10 @@ Deno.serve(async (req) => {
     method: "POST",
     headers: { Authorization: `Bearer ${Deno.env.get("RESEND_API_KEY")}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      from: "Belt & Bowl <onboarding@resend.dev>",
+      from: "cooklikeanadultcuziguessyouareone <onboarding@resend.dev>",
       to: [OWNER],
       subject: `Waitlist: ${row.email} wants in`,
-      text: `${row.name ? row.name + " (" + row.email + ")" : row.email} joined the Belt & Bowl waitlist.\n\nThat's ${count ?? "?"} people on the list so far.`,
+      text: `${row.name ? row.name + " (" + row.email + ")" : row.email} joined the cooklikeanadultcuziguessyouareone waitlist.\n\nThat's ${count ?? "?"} people on the list so far.`,
     }),
   });
   if (!res.ok) return new Response("email failed: " + (await res.text()), { status: 502 });

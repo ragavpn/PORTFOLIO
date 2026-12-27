@@ -1,4 +1,4 @@
--- Belt & Bowl on Supabase. Everyone can read the cookbook; only the owner's signed-in Gmail can change it.
+-- cooklikeanadultcuziguessyouareone on Supabase. Everyone can read the cookbook; only the owner's signed-in Gmail can change it.
 -- The checks below run in the database, so they hold even if someone edits the page's code.
 
 create table if not exists public.docs (

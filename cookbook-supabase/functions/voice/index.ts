@@ -1,4 +1,4 @@
-// Reads live mode's answers aloud in the "Belt & Bowl Chef" voice (designed in the owner's ElevenLabs account).
+// Reads live mode's answers aloud in the chef voice (designed in the owner's ElevenLabs account).
 // Owner only, like the kitchen function; the ElevenLabs key lives only in Supabase secrets.
 import { createClient } from "npm:@supabase/supabase-js@2";
 

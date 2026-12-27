@@ -1,4 +1,4 @@
-// Turns an Instagram reel into a Belt & Bowl recipe.
+// Turns an Instagram reel into a recipe for the cookbook.
 // The owner pastes a link on the Add page ("start"); this starts the private GitHub worker, which fetches the reel,
 // sends back its cover and a dozen frames ("get", "upload", "ready"), and this function asks Claude to write the
 // recipe from the caption in its own words, picking a frame for each step. With no method in the caption the job
