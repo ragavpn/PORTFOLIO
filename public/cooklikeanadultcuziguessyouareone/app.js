@@ -863,7 +863,7 @@ function openLive() {
   if (!$('#panel').hidden) shut();
   if (!live.on) { live.back = document.activeElement; live.on = true; live.items = stock().filter(i => i !== 'tin').sort(() => Math.random() - .5).slice(0, 16); live.spin = 0; }
   live.mini = false; live.state = 'idle'; $('#live').hidden = false; $('#live').innerHTML = ''; drawLive(); $('#live [data-l=mic]')?.focus({ preventScroll: true });
-  if (!caps.think) setLive('locked'); else if (abort) { live.state = 'think'; drawLive(); } else listen();
+  if (!caps.think) { SAY.locked = LIVE && !BB.owner ? ['Only', 'the cook'] : ['Not on', 'yet']; setLive('locked'); } else if (abort) { live.state = 'think'; drawLive(); } else listen();
 }
 function closeLive() {
   live.on = live.mini = false; live.turn++; clearTimeout(live.wait); hush(); stopCam(); caps.say?.stop?.();
