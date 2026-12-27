@@ -725,7 +725,7 @@ function drawAdd() {
   <div class="field"><label for="rsteps">Steps, one on each line</label><textarea id="rsteps" rows="8" placeholder="Soften the onions for 8 minutes&#10;Add the tomatoes and simmer for 10 minutes"></textarea><small>Write the minutes in a step and it gets a timer.</small></div>
   <div class="field wide"><label for="rreel">Reel it came from, if there is one</label><input id="rreel" inputmode="url" autocomplete="off" placeholder="https://www.instagram.com/reel/..."></div>
   ${caps.keep ? `<div class="field wide"><span class="lab">Your photo</span><label class="line" for="rphoto" style="display:inline-flex;font-size:18px">${CAM} Choose a photo</label><input type="file" id="rphoto" accept="image/*" class="sr"><img class="thumb" id="rthumb" alt="Your photo" hidden><small>It is cropped and printed in the same poster colours as the rest.</small></div>` : ''}
-  <div class="wide btns"><button class="lime pop">Put it on the wall</button><span id="rmsg" role="alert"></span></div></form></div>`;
+  <div class="wide btns"><button class="lime pop">Add this recipe</button><span id="rmsg" role="alert"></span></div></form></div>`;
 }
 const minutes = t => { const m = t.match(/(\d+)(?:\s*(?:-|to)\s*\d+)?\s*(hours?|hrs?|h\b|minutes?|mins?|m\b)/i); return m ? Math.min(600, +m[1] * (/^h/i.test(m[2]) ? 60 : 1)) : 0; };
 function parseIng(line) {
