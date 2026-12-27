@@ -594,3 +594,7 @@ html.live body:not(.owner) [data-sug]{opacity:.5;cursor:not-allowed}
 .rj p{margin:0;font:400 14px/1.35 var(--co)}
 .rj textarea{width:100%;font:400 15px/1.4 var(--co)}
 .rjx{position:absolute;right:6px;top:4px;width:30px;height:30px;font-size:22px;line-height:1;color:#6b5a45}
+
+/* long ingredient names wrap and the belt grows to fit */
+.ingbelt>*{max-width:160px}
+.ingbelt .strip{white-space:normal;max-width:150px;line-height:19px;padding:5px 12px 4px;text-wrap:balance}
