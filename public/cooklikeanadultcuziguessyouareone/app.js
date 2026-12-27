@@ -1261,7 +1261,7 @@ function drawCollage(from = 0) {
 }
 function lookAt(id) {
   const p = wallList().find(x => x.id === id); if (!p) return;
-  popUp(`<div class="lookpic"><div class="pol"><i><img src="${esc(p.src)}" alt="${esc(p.title || p.name || 'Your picture')}"></i><em>${p.title ? `<b>${esc(p.title)}</b>` : ''}<span>${esc(p.date)}</span></em></div><div class="btns">${p.name ? `<button type="button" class="lime" data-shut data-open="${esc(p.w.r)}">Take me to the recipe</button>` : `<button type="button" class="lime" data-linkr="${esc(id)}">Link a recipe</button>`}<button type="button" class="line" data-linkr="${esc(id)}">${p.title ? 'Edit' : 'Name it'}</button><button type="button" class="inkb" data-off="${esc(id)}">Take it down</button></div></div>`, 'bareup');
+  popUp(`<div class="lookpic">${p.title ? `<h2 class="lookt">${esc(p.title)}</h2>` : ''}<div class="pol"><i><img src="${esc(p.src)}" alt="${esc(p.title || p.name || 'Your picture')}"></i><em>${esc(p.date)}</em></div><div class="btns">${p.name ? `<button type="button" class="lime" data-shut data-open="${esc(p.w.r)}">Take me to the recipe</button>` : `<button type="button" class="lime" data-linkr="${esc(id)}">Link a recipe</button>`}<button type="button" class="inkb" data-off="${esc(id)}">Take it down</button></div></div>`, 'bareup');
 }
 dlg.addEventListener('click', e => {
   const t = e.target.closest('[data-off]'); if (!t) return; if (!t.dataset.sure) { t.dataset.sure = 1; t.textContent = 'Really? Tap again'; return; }

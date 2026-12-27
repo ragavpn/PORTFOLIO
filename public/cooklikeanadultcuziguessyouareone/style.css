@@ -606,3 +606,4 @@ html.live body:not(.owner) [data-sug]{opacity:.5;cursor:not-allowed}
 .pol em b+span{display:block;font-size:.72em;opacity:.8}
 #snapn,#linkn{display:block;width:100%;min-height:50px;margin-top:4px;padding:4px 10px;border:2px solid #4A2A1C;border-radius:3px;background:#FBF3E2;font:400 17px/1 var(--co);color:inherit;box-sizing:border-box}
 .logo{font-size:26px;line-height:.9}.logo small{display:block;margin-top:6px;font:400 11px/1.2 var(--mo);letter-spacing:.4px;text-transform:uppercase}
+.lookpic .lookt{margin:0;max-width:min(560px,86vw);font:400 clamp(28px,5vw,46px)/.95 var(--ga);text-transform:uppercase;text-align:center;color:var(--wh);text-wrap:balance;text-shadow:0 3px 14px rgba(0,0,0,.45)}
