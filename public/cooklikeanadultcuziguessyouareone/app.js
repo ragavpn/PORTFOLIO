@@ -1289,7 +1289,7 @@ addEventListener('hashchange', () => { if ($('#panel').querySelector('#chat')) {
 const h = window.claude?.hot;
 h?.snapshot?.(() => ({ tray, step, cur, timers, add: $('#rform') ? [...$('#rform').querySelectorAll('input:not([type=file]),textarea')].map(e => [e.id, e.value]) : null }));
 function boot(d) {
-  if (d?.tray) tray = d.tray.filter(have); else tray = ['egg', 'tomato', 'pepper'].filter(have);
+  if (d?.tray) tray = d.tray.filter(have); else tray = ['egg', 'tomato'].filter(have);
   if (d?.cur) { cur = d.cur; step = d.step || 0; Object.assign(timers, d.timers || {}); }
   loadTalk(); go(); if (d?.add && view === 'add') d.add.forEach(([i, v]) => { const e = document.getElementById(i); if (e) e.value = v; });
   requestAnimationFrame(frame);
