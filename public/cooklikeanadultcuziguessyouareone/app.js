@@ -575,7 +575,7 @@ const helpFor = id => canMake(id) ? 'Make it' : SWAPS[id] ? 'Swap it' : '';
 const helpBtn = (id, cls) => helpFor(id) ? `<button type="button" class="${cls}" data-help="${esc(id)}" aria-label="${helpFor(id)}: ${esc(info(id).n)}">${helpFor(id)}</button>` : '';
 function helpPanel(id, n) {
   const h = canMake(id), s = SWAPS[id], out = h ? h.need.filter(i => !got(i)) : [];
-  panel(`<h2 id="ptitle">No ${esc((n || info(id).n).toLowerCase())}?</h2>${s ? `<p class="swap">${h ? '<b>Quick swap</b>' : ''}${esc(s)}</p>` : ''}${h ? `<h3>${s ? 'Or make' : 'Make'} ${esc(h.n[0].toLowerCase() + h.n.slice(1))}</h3><p style="margin:0">About ${h.min} minutes. ${out.length ? `You still need ${esc(andList(out).toLowerCase())}.` : 'You have everything for it.'}</p><div class="useb" style="--b:88px;margin:18px 0">${h.need.map(i => `<span class="${out.includes(i) ? 'lack' : ''}">${out.includes(i) ? pic(info(i)).replace(/<\/span>$/, '<i class="pill just gone">Missing</i></span>') : pic(info(i))}<small>${esc(info(i).n)}</small></span>`).join('')}</div><ol class="how">${h.how.map(x => `<li>${esc(x)}</li>`).join('')}</ol><button type="button" class="lime" data-homed="${esc(id)}">Made it, tick it off</button>` : ''}`);
+  panel(`<h2 id="ptitle">No ${esc((n || info(id).n).toLowerCase())}?</h2>${s ? `<p class="swap">${h ? '<b>Quick swap</b>' : ''}${esc(s)}${swapTags(id)}</p>` : ''}${h ? `<h3>${s ? 'Or make' : 'Make'} ${esc(h.n[0].toLowerCase() + h.n.slice(1))}</h3><p style="margin:0">About ${h.min} minutes. ${out.length ? `You still need ${esc(andList(out).toLowerCase())}.` : 'You have everything for it.'}</p><div class="useb" style="--b:88px;margin:18px 0">${h.need.map(i => `<span class="${out.includes(i) ? 'lack' : ''}">${out.includes(i) ? pic(info(i)).replace(/<\/span>$/, '<i class="pill just gone">Missing</i></span>') : pic(info(i))}<small>${esc(info(i).n)}</small></span>`).join('')}</div><ol class="how">${h.how.map(x => `<li>${esc(x)}</li>`).join('')}</ol><button type="button" class="lime" data-homed="${esc(id)}">Made it, tick it off</button>` : ''}`);
 }
 $('#panel').addEventListener('submit', e => {
   e.preventDefault(); const f = e.target;
@@ -647,13 +647,28 @@ function drawRecipe() {
   drawIng(r); drawStep(); beltSeen.disconnect(); beltSeen.observe($('.beltwrap'));
 }
 function drawIng(r) { const use = r.steps[step].use || []; $('.ingbelt').innerHTML = r.ing.map(([i, q, n]) => { const f = info(i, n), g = got(i); return `<div class="${g ? '' : 'lack'} ${use.includes(i) ? 'now' : ''}">${g ? pic(f) : pic(f).replace(/<\/span>$/, '<i class="pill just gone">Missing</i></span>')}<span class="strip">${esc(n || f.n)}</span><small>${amount(q)}</small></div>`; }).join(''); }
+/* which pantry things a swap names, so it can say whether you have them */
+let swapIdx = null;
+function swapNames() {
+  if (swapIdx) return swapIdx;
+  const ids = new Set([...Object.keys(INGREDIENTS), ...DRAWN.x.filter(x => !x.startsWith('b_')).map(x => 'x-' + x), ...allIds()]), list = [];
+  for (const id of ids) {
+    const names = new Set([info(id).n.toLowerCase(), ...(INGREDIENTS[id]?.words || '').split(',').map(w => w.trim().toLowerCase())]);
+    for (const n of names) { if (n.length < 3) continue; list.push([n, id], [n.endsWith('s') ? n.slice(0, -1) : n + 's', id]); }
+  }
+  return swapIdx = list.sort((a, b) => b[0].length - a[0].length);
+}
+const SWAP_ALSO = { pepper: ['x-green-pepper', 'x-yellow-pepper'], 'x-green-pepper': ['pepper', 'x-yellow-pepper'], 'x-yellow-pepper': ['pepper', 'x-green-pepper'] };
+const swapIds = id => { let t = ' ' + (SWAPS[id] || '').toLowerCase().replace(/[^a-z ]/g, ' ') + ' '; const out = [...(SWAP_ALSO[id] || [])]; for (const [n, i] of swapNames()) { const k = ' ' + n + ' '; if (t.includes(k)) { if (i !== id && !out.includes(i)) out.push(i); t = t.split(k).join(' # '); } } return out; };
+const swapReady = id => { const s = swapIds(id); return !s.length || s.some(got); };
+const swapTags = id => { const s = swapIds(id); return `<span class="swaptags">${s.length ? s.map(i => got(i) ? `<span class="swaptag ok">&#10003; ${esc(info(i).n)} in your pantry</span>` : `<span class="swaptag no">${esc(info(i).n)}: not in your pantry</span>`).join('') : (/^leave (it|them) out/i.test(SWAPS[id] || '') ? '<span class="swaptag ok">&#10003; Nothing to buy</span>' : '')}</span>`; };
 /* everything on this recipe that is missing and can be made or swapped, in one pop-up */
 const fixable = r => lacking(r).filter(([i]) => helpFor(i));
 function diyPop(r) {
-  const all = fixable(r), make = all.filter(([i]) => canMake(i)), swap = all.filter(([i]) => !canMake(i));
+  const all = fixable(r), make = all.filter(([i]) => canMake(i)), swap = all.filter(([i]) => !canMake(i)).sort((a, b) => swapReady(b[0]) - swapReady(a[0]));
   popUp(`<h2>${make.length ? 'Make it yourself' : 'Swap it instead'}</h2><p class="lead">${make.length ? `${make.length === 1 ? 'One thing' : make.length + ' things'} you are missing for ${esc(r.name)} can be made at home.` : `Nothing you are missing for ${esc(r.name)} is worth making at home, but these will do in its place.`}</p>
   ${make.map(([i, q, n]) => { const h = canMake(i), out = h.need.filter(x => !got(x)); return `<section class="diy">${pic(info(i, n))}<div><h3>${esc(n || info(i).n)}</h3><p class="mo">${h.min} minutes. The recipe needs ${amount(q)}.</p><ul class="needs">${h.need.map(x => `<li class="${out.includes(x) ? 'no' : ''}">${esc(info(x).n)}</li>`).join('')}</ul><ol class="how">${h.how.map(x => `<li>${esc(x)}</li>`).join('')}</ol><button type="button" class="lime" data-homed="${esc(i)}">Made it, tick it off</button></div></section>`; }).join('')}
-  ${swap.length ? `${make.length ? '<h2 class="or">Or swap these</h2>' : ''}<ul class="swaps">${swap.map(([i, , n]) => `<li>${pic(info(i, n))}<p><b>${esc(n || info(i).n)}</b>${esc(SWAPS[i])}</p></li>`).join('')}</ul>` : ''}`, 'diypop');
+  ${swap.length ? `${make.length ? '<h2 class="or">Or swap these</h2>' : ''}<ul class="swaps">${swap.map(([i, , n]) => `<li class="${swapReady(i) ? '' : 'cant'}">${pic(info(i, n))}<p><b>${esc(n || info(i).n)}</b>${esc(SWAPS[i])}${swapTags(i)}</p></li>`).join('')}</ul>` : ''}`, 'diypop');
 }
 dlg.addEventListener('click', e => { const b = e.target.closest('[data-homed]'); if (!b) return; const r = recipe(cur); setHave(b.dataset.homed, true); toast(info(b.dataset.homed).n + ' is ticked off'); drawRecipe(); if (fixable(r).length) diyPop(r); else popDown(); });
 /* the button waits until the belt has been scrolled into view */
