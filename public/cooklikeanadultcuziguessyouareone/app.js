@@ -589,7 +589,7 @@ $('#panel').addEventListener('submit', e => {
 $('#panel').addEventListener('change', e => {
   const c = e.target, id = c.dataset.exp || c.dataset.aisleOf; if (!id) return;
   if (c.dataset.exp) { put('p-' + id, { have: true, ...(isDay(c.value) ? { exp: c.value } : {}) }); $('#duemsg').textContent = dueText(daysLeft(id)); }
-  else put('i-' + id, { ...(INGREDIENTS[id] ? {} : { n: info(id).n }), c: c.value });
+  else put('i-' + id, { ...get('i-' + id), ...(INGREDIENTS[id] ? {} : { n: info(id).n }), c: c.value });
 });
 $('#panel').addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return; const d = t.dataset;
