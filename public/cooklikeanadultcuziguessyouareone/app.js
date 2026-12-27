@@ -224,7 +224,7 @@ function mise(r, S) {
   return `<div class="mise" style="--m:${S}px;--b:${b}px"><img src="img/tray1.webp" alt="">${[...r.ing].sort((a, b) => !!info(a[0]).letter - !!info(b[0]).letter).slice(0, 7).map(([id, , n], i) => { const [x, y] = WELL[ORDER[i]]; return pic(info(id, n), '').replace('<span', `<span style="left:${S / 2 + x * S / 2.2 - b / 2}px;top:${S / 2 + y * S / 2.2 - b / 2}px"`); }).join('')}</div>`;
 }
 const blobUrl = a => LIVE ? BB.pic(a) : '/_blob/' + encodeURIComponent(a);
-const photo = r => r.asset ? blobUrl(r.asset) : drawn.has(r.id.replace(/^ig-/, '')) ? `img/d/${r.id.replace(/^ig-/, '')}.webp` : r.photo;
+const photo = r => r.pan ? blobUrl(r.pan) : r.asset ? blobUrl(r.asset) : drawn.has(r.id.replace(/^ig-/, '')) ? `img/d/${r.id.replace(/^ig-/, '')}.webp` : r.photo;
 const fit = (lines, max, px) => { const l = Math.max(...lines.map(x => x.length)); return `font-size:min(${max}px,${(px / l / .78).toFixed(1)}px)`; };
 const STAR = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.6L12 17.6l-5.8 3.1 1.1-6.6L2.6 9.5l6.5-.9z"/></svg>';
 const MIC = '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M12 3a3.4 3.4 0 0 1 3.4 3.4v5.2a3.4 3.4 0 0 1-6.8 0V6.4A3.4 3.4 0 0 1 12 3z" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
