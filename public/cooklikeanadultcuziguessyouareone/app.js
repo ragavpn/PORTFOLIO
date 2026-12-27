@@ -820,7 +820,7 @@ const loadTalk = () => { const bad = talk.at(-1)?.bad ? talk.at(-1) : null; talk
 const keepTalk = () => put('c-now', { m: talk.filter(m => !m.busy && !m.bad).slice(-40).map(({ role, content }) => ({ role, content: content.slice(0, 1500) })) });
 const SUGG = ['What can I cook in 20 minutes?', 'I just bought lemons and honey', 'What should I use up first?'];
 function askPanel() {
-  panel(`<div id="chat"><h2 id="ptitle">Ask the kitchen</h2><button type="button" class="line goon" data-golive>${MIC} Back to live</button><div id="log" aria-live="polite"></div><form id="ask" class="say"><input id="q" autocomplete="off" placeholder="${caps.think ? 'Ask or tell it something' : esc(lockNote())}" aria-label="Your message"${caps.think ? '' : ' disabled'}><button class="lime"${caps.think ? '' : ' disabled'}>Send</button></form></div>`);
+  panel(`<div id="chat"><h2 id="ptitle">Ask the kitchen</h2><button type="button" class="line goon" data-golive>${MIC} Back to live</button><div id="log" aria-live="polite"></div><form id="ask" class="say"><input id="q" autocomplete="off" placeholder="${caps.think ? 'Ask or tell it something' : LIVE && !BB.owner ? 'Only the cook can ask here' : 'Not switched on yet'}" aria-label="Your message"${caps.think ? '' : ' disabled'}><button class="lime"${caps.think ? '' : ' disabled'}>Send</button></form></div>`);
   drawLog(); if (innerWidth > 820 && caps.think) $('#q').focus({ preventScroll: true });
 }
 function drawLog() {
