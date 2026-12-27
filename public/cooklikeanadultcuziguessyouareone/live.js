@@ -55,6 +55,11 @@
   BB.chefReady = async () => { try { const { data } = await sb.auth.getSession(), t = data.session?.access_token; if (!t) return (chef = false);
     const r = await fetch(`${CFG.url}/functions/v1/voice`, { method: 'POST', headers: { Authorization: 'Bearer ' + t, apikey: CFG.key, 'Content-Type': 'application/json' }, body: '{"ping":true}' });
     return (chef = r.ok && !!(await r.json()).ready); } catch { return (chef = false); } };
+  /* reels pasted on the Add page go to the Supabase function "reel", which starts the private GitHub worker */
+  BB.reel = async body => { try { const { data } = await sb.auth.getSession(), t = data.session?.access_token; if (!t) return { error: 'signed_out' };
+    const r = await fetch(`${CFG.url}/functions/v1/reel`, { method: 'POST', headers: { Authorization: 'Bearer ' + t, apikey: CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    try { return await r.json(); } catch { return { error: 'http_' + r.status }; } } catch { return { error: 'offline' }; } };
+  BB.reelJobs = async () => { const { data } = await sb.from('reel_jobs').select('id,code,status,note,doc_id,handle,cover,created_at').order('created_at', { ascending: false }).limit(12); return data || []; };
   BB.say = {
     speak: async text => { if (chef && BB.owner) { try { return await chefSay(text); } catch {} } return plain?.speak(text); },
     stop: () => { playing?.pause(); plain?.stop(); }

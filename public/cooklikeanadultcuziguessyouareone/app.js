@@ -604,6 +604,10 @@ $('#panel').addEventListener('click', e => {
   else if ('putin' in d) putShots();
   else if (d.sug) { if (caps.think) askKitchen(t.textContent); else toast(lockNote()); }
   else if ('golive' in d) openLive();
+  else if ('reelgo' in d) { const u = $('#reelurl'); if (u?.value.trim()) reelGo({ action: 'start', url: u.value.trim() }, 'On it. This takes two or three minutes').then(r => { if (!r.error) u.value = ''; }); else u?.focus(); }
+  else if (d.reelmethod) { const x = document.querySelector(`[data-reeltext="${d.reelmethod}"]`); reelGo({ action: 'method', job: d.reelmethod, text: x?.value || '' }, 'Writing it now'); }
+  else if (d.reelretry) reelGo({ action: 'retry', job: d.reelretry }, 'Trying again');
+  else if (d.reeldrop) reelGo({ action: 'drop', job: d.reeldrop });
   else if ('fresh' in d) { abort?.abort(); talk = []; put('c-now', { m: [] }); askPanel(); }
 });
 
@@ -679,7 +683,7 @@ dlg.addEventListener('click', e => { const b = e.target.closest('[data-homed]');
 const beltSeen = new IntersectionObserver(l => l.forEach(x => { if (x.isIntersecting) { x.target.classList.add('seen'); beltSeen.unobserve(x.target); } }), { threshold: .6 });
 const tkey = () => cur + ':' + step;
 /* a moment from the reel itself for a step: STILLS holds its number on the sheets, or -1 */
-const stillOf = (r, i) => { const n = STILLS[r.id.replace(/^ig-/, '')]?.[i]; return n >= 0 ? cell('img/s/s', n, 3, 2) : null; };
+const stillOf = (r, i) => { if (r.looks) return r.looks[i] ? blobUrl(r.looks[i]) : null; const n = STILLS[r.id.replace(/^ig-/, '')]?.[i]; return n >= 0 ? cell('img/s/s', n, 3, 2) : null; };
 document.addEventListener('click', e => {
   if (!e.target.closest('[data-look]')) return; const r = recipe(cur), s = r.steps[step], u = stillOf(r, step), by = r.src?.[0]; if (!u) return;
   popUp(`<div class="lookpic asis"><div class="pol"><i><img ${from(u)} alt="${esc(s.h)}, from the reel"></i><em>${step + 1}. ${esc(s.h)}</em></div><p>${by ? `From ${esc(by[0])}'s reel. ${reel(by, 'Watch it', 'lnk')}` : ''}</p></div>`, 'bareup');
@@ -741,8 +745,8 @@ $('#recipe').addEventListener('click', e => {
 /* ================= adding your own ================= */
 let draftPhoto = null;
 function drawAdd() {
-  if ($('#rform')) return;
-  $('#add').innerHTML = `<div class="wrap"><header class="top"><h1 class="rough">Add yours</h1></header><form id="rform" class="sheet">
+  if ($('#rform')) return void drawReelJobs();
+  $('#add').innerHTML = `<div class="wrap"><header class="top"><h1 class="rough">Add yours</h1></header>${LIVE ? `<section class="sheet reelbox"><div class="field wide"><label for="reelurl">From a reel</label><div class="reelrow"><input id="reelurl" inputmode="url" autocomplete="off" placeholder="Paste an Instagram reel link" ${BB.owner ? '' : 'disabled'}><button type="button" class="lime" data-reelgo>Make the recipe</button></div><small>I fetch the reel, write the recipe from its caption in my own words and pick a frame for each step. Your Brave picture script adds the dish picture after.</small></div><div id="reeljobs"></div></section>` : ''}<form id="rform" class="sheet">
   ${caps.think ? `<div class="field wide"><label for="dump">Just tell me how you make it</label><textarea id="dump" rows="4" placeholder="So first I fry an onion, then two cups of rice go in..."></textarea><div class="btns" style="margin-top:10px">${caps.hear ? `<button type="button" class="line mic" data-dictate="dump">${MIC} Say it</button>` : ''}<button type="button" class="lime" data-tidy>Turn it into a recipe</button><span id="tidymsg" role="status"></span></div></div>` : ''}
   <div class="field wide"><label for="rname">Name of the dish</label><input id="rname" maxlength="50" autocomplete="off"></div>
   <div class="wide three"><div class="field"><label for="rtime">Minutes</label><input id="rtime" type="number" inputmode="numeric" min="1" max="1440"></div><div class="field"><label for="rserves">Serves</label><input id="rserves" type="number" inputmode="numeric" min="1" max="50"></div><div class="field"><label for="rcui">Cuisine</label><input id="rcui" list="cuis" maxlength="30"><datalist id="cuis">${[...new Set(recipes().map(r => r.cui))].map(c => `<option value="${esc(c)}">`).join('')}</datalist></div></div>
@@ -751,6 +755,33 @@ function drawAdd() {
   <div class="field wide"><label for="rreel">Reel it came from, if there is one</label><input id="rreel" inputmode="url" autocomplete="off" placeholder="https://www.instagram.com/reel/..."></div>
   ${caps.keep ? `<div class="field wide"><span class="lab">Your photo</span><label class="line" for="rphoto" style="display:inline-flex;font-size:18px">${CAM} Choose a photo</label><input type="file" id="rphoto" accept="image/*" class="sr"><img class="thumb" id="rthumb" alt="Your photo" hidden><small>It is cropped and printed in the same poster colours as the rest.</small></div>` : ''}
   <div class="wide btns"><button class="lime pop">Add this recipe</button><span id="rmsg" role="alert"></span></div></form></div>`;
+  drawReelJobs();
+}
+/* ---- reels pasted on the Add page: the Supabase function "reel" and the private GitHub worker do the work ---- */
+let reelTick = 0;
+const REEL_SAYS = { queued: 'Starting', working: 'Fetching the reel', writing: 'Writing the recipe', done: 'Done', no_method: 'No method in the caption', failed: 'Didn\u2019t work' };
+async function drawReelJobs() {
+  const box = $('#reeljobs'); if (!box || !LIVE || !BB.owner) return;
+  const jobs = await BB.reelJobs(), had = box.dataset.done || '';
+  const done = jobs.filter(j => j.status === 'done').map(j => j.id).join(',');
+  if (had && done !== had) { await pull(true); toast('A new recipe is in from a reel'); }
+  box.dataset.done = done;
+  box.innerHTML = jobs.length ? `<ul class="reeljobs">${jobs.map(j => {
+    const wait = j.status === 'queued' && j.note === 'no_github_token';
+    const say = wait ? 'Waiting for the GitHub key in Supabase' : REEL_SAYS[j.status] || j.status;
+    const open = j.status === 'done' && j.doc_id && recipe(j.doc_id.replace(/^r-/, ''));
+    return `<li class="rj ${j.status}">${j.cover ? `<img src="${esc(BB.pic(j.cover))}" alt="">` : '<i></i>'}<div><b>${open ? esc(open.name) : '@' + esc(j.handle || 'reel')}</b><small>${esc(say)}${['queued', 'working', 'writing'].includes(j.status) && !wait ? '\u2026' : ''}</small>${j.note && !wait && j.status !== 'done' ? `<p>${esc(j.note)}</p>` : ''}
+    ${j.status === 'no_method' ? `<textarea rows="4" data-reeltext="${esc(j.id)}" placeholder="Paste the method from the comments or your notes"></textarea><button type="button" class="line" data-reelmethod="${esc(j.id)}">Write it with this method</button>` : ''}
+    ${open ? `<a class="line" href="#recipe-${esc(open.id)}">Open the recipe</a>` : ''}${j.status === 'failed' || wait ? `<button type="button" class="line" data-reelretry="${esc(j.id)}">Try again</button>` : ''}</div>${j.status === 'writing' ? '' : `<button type="button" class="rjx" data-reeldrop="${esc(j.id)}" aria-label="Clear this from the list">\u00d7</button>`}</li>`; }).join('')}</ul>` : '';
+  clearTimeout(reelTick);
+  if (view === 'add' && jobs.some(j => ['queued', 'working', 'writing'].includes(j.status) && j.note !== 'no_github_token')) reelTick = setTimeout(drawReelJobs, 8000);
+}
+async function reelGo(body, msg) {
+  const r = await BB.reel(body);
+  if (r.error) toast({ not_a_reel: 'That doesn\u2019t look like a reel link', too_short: 'Paste a little more of the method', not_owner: 'Only the cook can do this' }[r.error] || 'That didn\u2019t go through (' + r.error + ')');
+  else if (r.again && r.status === 'done') toast('That reel is already in the cookbook');
+  else if (msg) toast(r.why === 'no_github_token' ? 'Saved. It starts once the GitHub key is in Supabase' : msg);
+  drawReelJobs(); return r;
 }
 const minutes = t => { const m = t.match(/(\d+)(?:\s*(?:-|to)\s*\d+)?\s*(hours?|hrs?|h\b|minutes?|mins?|m\b)/i); return m ? Math.min(600, +m[1] * (/^h/i.test(m[2]) ? 60 : 1)) : 0; };
 function parseIng(line) {
@@ -1062,11 +1093,11 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-clea
 const HOLDS = { all: 'Full recipe', nohow: 'No method', noing: 'No ingredients', just: 'Just the reel' };
 const codeOf = u => (reelUrl(u) || '').split('/').at(-2) || '';
 /* Covers sit on sheets of 12, four across, numbered from the oldest reel so that new ones never move the others. */
-const cover = c => { const i = REELS.findIndex(r => r[0] === c); if (i < 0) return null; return cell('img/r/s', REELS.length - i - 1, 4, 3); };
+const cover = c => { const i = REELS.findIndex(r => r[0] === c); if (i >= 0) return cell('img/r/s', REELS.length - i - 1, 4, 3); const r = c && recipes().find(x => x.covers?.[c]); return r ? blobUrl(r.covers[c]) : null; };
 function reels() {                                      // the saved ones, plus any reel behind a recipe added since
   const by = {}; recipes().forEach(r => (r.src || []).forEach(s => { const c = codeOf(s[2]); if (c) by[c] ||= r; }));
   const seen = new Set(REELS.map(r => r[0]));
-  return [...Object.entries(by).filter(([c]) => !seen.has(c)).map(([c, r]) => ({ c, who: r.src.find(s => codeOf(s[2]) === c)[0].replace(/^@/, ''), n: r.name, cui: cuiOf(r), main: HOMES[pid(r.id)]?.[2] || 'Other', st: 'all', id: r.id, img: photo(r) || 'img/tray1.webp', url: r.src.find(s => codeOf(s[2]) === c)[2] })),
+  return [...Object.entries(by).filter(([c]) => !seen.has(c)).map(([c, r]) => ({ c, who: r.src.find(s => codeOf(s[2]) === c)[0].replace(/^@/, ''), n: r.name, cui: cuiOf(r), main: HOMES[pid(r.id)]?.[2] || 'Other', st: 'all', id: r.id, img: (r.covers?.[c] && blobUrl(r.covers[c])) || photo(r) || 'img/tray1.webp', url: r.src.find(s => codeOf(s[2]) === c)[2] })),
     ...REELS.map(([c, who, n, cui, main, st]) => ({ c, who, n, cui, main, st: by[c] ? 'all' : st === 'all' ? 'just' : st, id: by[c]?.id, img: cover(c), url: `https://www.instagram.com/reel/${c}/` }))];
 }
 let rTab = '', rGroup = 'cui', rq = '';
