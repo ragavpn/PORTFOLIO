@@ -542,3 +542,4 @@ input[type=date]::-webkit-calendar-picker-indicator{display:none}
 .linkr{display:grid;gap:10px;width:min(360px,80vw);margin:14px auto 0;text-align:left}
 .linkr .mo{margin:0;color:var(--wh)}
 .linkr .inkb{justify-self:start}
+.lmic[aria-disabled=true]{opacity:.55;cursor:not-allowed}.lmic[aria-disabled=true]:hover{transform:none}

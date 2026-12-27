@@ -856,13 +856,14 @@ async function askKitchen(q, spoken) {
 
 /* ---- live: listen, think, answer, listen again ---- */
 const live = { on: false, mini: false, state: 'idle', heard: '', done: '', items: [], turn: 0, cam: null, wait: 0, offs: [] };
-const SAY = { idle: ['Tap', 'to talk'], listen: ['I am', 'all ears'], think: ['On', 'it'], speak: ['So', 'listen'], deaf: ['No mic', 'here'] };
+const SAY = { idle: ['Tap', 'to talk'], listen: ['I am', 'all ears'], think: ['On', 'it'], speak: ['So', 'listen'], deaf: ['No mic', 'here'], locked: ['Only', 'the cook'] };
+const lockNote = () => LIVE && !BB.owner ? 'Only the cook can talk to the kitchen. You can look around.' : 'The kitchen helper is not switched on yet.';
 function openLive() {
-  if (!caps.think) return;
+  if (!caps.think && !LIVE) return;
   if (!$('#panel').hidden) shut();
   if (!live.on) { live.back = document.activeElement; live.on = true; live.items = stock().filter(i => i !== 'tin').sort(() => Math.random() - .5).slice(0, 16); live.spin = 0; }
   live.mini = false; live.state = 'idle'; $('#live').hidden = false; $('#live').innerHTML = ''; drawLive(); $('#live [data-l=mic]')?.focus({ preventScroll: true });
-  if (abort) { live.state = 'think'; drawLive(); } else listen();
+  if (!caps.think) setLive('locked'); else if (abort) { live.state = 'think'; drawLive(); } else listen();
 }
 function closeLive() {
   live.on = live.mini = false; live.turn++; clearTimeout(live.wait); hush(); stopCam(); caps.say?.stop?.();
@@ -898,6 +899,7 @@ async function answer(said) {
   if (live.on && t === live.turn && live.state === 'speak') listen();
 }
 function micTap() {
+  if (!caps.think) return toast(lockNote());
   if (live.state === 'listen') return live.heard.trim() ? send() : (live.turn++, hush(), setLive('idle'));
   if (live.state === 'think') { live.turn++; abort?.abort(); return setLive('idle'); }
   if (live.state === 'speak') { live.turn++; caps.say?.stop?.(); }
@@ -914,9 +916,9 @@ function drawLive() {
   const lastA = talk.at(-1)?.role === 'assistant' ? talk.at(-1) : null, lastQ = talk.filter(m => m.role === 'user').at(-1);
   $('#ltitle').innerHTML = SAY[live.state].join('<br>');
   const hearing = live.state === 'listen' && live.heard.trim();
-  $('#lme').textContent = hearing ? live.heard : live.state === 'deaf' ? 'The microphone is not available here. Tap Type and carry on in writing.' : lastQ?.content || '';
-  $('#lsay').textContent = hearing || live.state === 'deaf' ? '' : lastA ? lastA.content || 'Thinking...' : 'Ask what to cook, tell me what you bought, or say next step.';
-  el.querySelector('[data-l=mic]').setAttribute('aria-label', { listen: 'Finish talking', think: 'Stop', speak: 'Interrupt', idle: 'Talk', deaf: 'Try the microphone' }[live.state]);
+  $('#lme').textContent = hearing ? live.heard : live.state === 'deaf' ? 'The microphone is not available here. Tap Type and carry on in writing.' : live.state === 'locked' ? lockNote() : lastQ?.content || '';
+  $('#lsay').textContent = hearing || live.state === 'deaf' || live.state === 'locked' ? '' : lastA ? lastA.content || 'Thinking...' : 'Ask what to cook, tell me what you bought, or say next step.';
+  el.querySelector('[data-l=mic]').setAttribute('aria-label', { listen: 'Finish talking', think: 'Stop', speak: 'Interrupt', idle: 'Talk', deaf: 'Try the microphone', locked: 'Talk (only for the cook)' }[live.state]); el.querySelector('[data-l=mic]').setAttribute('aria-disabled', String(!caps.think)); el.querySelector('[data-l=chat]').hidden = !caps.think;
   el.querySelector('[data-l=cam]').classList.toggle('on', !!(live.cam || snap)); el.querySelector('[data-l=cam]').hidden = !caps.see;
   $('#lsnap').hidden = !snap;
 }
@@ -954,10 +956,10 @@ $('#one').addEventListener('change', async e => { const f = e.target.files[0]; e
 /* ---- shopping by photo: several things, some with a close-up of their date ---- */
 let shots = [], found = null;
 function photoPanel(msg = '') {
-  const max = caps.see || 8;
+  const max = caps.see || 8, lock = !caps.see; if (lock) msg = msg || (LIVE && !BB.owner ? 'Only the cook can read shopping photos here. You can look around.' : 'The photo reader is not switched on yet.');
   panel(`<h2 id="ptitle">Snap your shopping</h2><p style="margin:0">Take a picture of each thing. If the date is hard to read, add a close-up of it too. I work out which date belongs to what.</p>
     ${shots.length ? `<div class="shots">${shots.map((x, i) => `<figure><img src="${x.url}" alt="Photo ${i + 1}"><button type="button" data-unshot="${i}" aria-label="Remove photo ${i + 1}">&#215;</button></figure>`).join('')}</div>` : ''}
-    <div class="btns" style="margin-top:16px">${shots.length < max ? `<button type="button" class="${shots.length ? 'line' : 'lime'}" data-pick>${CAM} ${shots.length ? 'Add more' : 'Take or choose photos'}</button>` : ''}${shots.length ? `<button type="button" class="lime" data-read>Read ${shots.length === 1 ? 'it' : `all ${shots.length}`}</button>` : ''}</div><p id="shotmsg" role="status">${esc(msg)}</p>`, refresh);
+    <div class="btns" style="margin-top:16px">${shots.length < max ? `<button type="button" class="${shots.length ? 'line' : 'lime'}" data-pick${lock ? ' disabled' : ''}>${CAM} ${shots.length ? 'Add more' : 'Take or choose photos'}</button>` : ''}${shots.length ? `<button type="button" class="lime" data-read>Read ${shots.length === 1 ? 'it' : `all ${shots.length}`}</button>` : ''}</div><p id="shotmsg" role="status">${esc(msg)}</p>`, refresh);
 }
 $('#shots').addEventListener('change', async e => {
   const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return; const room = (caps.see || 8) - shots.length; let bad = 0;
@@ -1316,9 +1318,9 @@ document.addEventListener('click', e => { if (!e.target.closest('[data-nodemo]')
 let view = '';
 function drawDock() {
   const on = view === 'recipe' ? 'recipes' : view;
-  $('#dock').innerHTML = [['tray', 'Tray'], ['recipes', 'Recipes'], ['cuisines', 'Cuisines'], ['reels', 'Reels'], ['wall', 'Wall'], ['pantry', 'Pantry'], ...(!LIVE || BB.owner ? [['add', 'Add']] : [])].map(([k, n]) => `<a href="#${k}" ${on === k ? 'aria-current="page"' : ''}>${n}</a>`).join('') + (caps.think ? `<button type="button" data-ask aria-label="Talk to the kitchen, live">${MIC}</button>` : '') + (caps.see ? `<button type="button" data-photos aria-label="Add food from photos">${CAM}</button>` : '');
+  $('#dock').innerHTML = [['tray', 'Tray'], ['recipes', 'Recipes'], ['cuisines', 'Cuisines'], ['reels', 'Reels'], ['wall', 'Wall'], ['pantry', 'Pantry'], ...(!LIVE || BB.owner ? [['add', 'Add']] : [])].map(([k, n]) => `<a href="#${k}" ${on === k ? 'aria-current="page"' : ''}>${n}</a>`).join('') + (caps.think || LIVE ? `<button type="button" data-ask aria-label="Talk to the kitchen, live">${MIC}</button>` : '') + (caps.see || LIVE ? `<button type="button" data-shop aria-label="Add food from photos">${CAM}</button>` : '');
 }
-$('#dock').addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return; if ('ask' in t.dataset) openLive(); else photoPanel(); });
+$('#dock').addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return; if ('ask' in t.dataset) openLive(); else if ('shop' in t.dataset) photoPanel(); });
 document.addEventListener('click', e => {
   const sv = e.target.closest('[data-serve]'); if (sv) return serve(sv.dataset.serve);
   const o = e.target.closest('[data-open]'); if (o?.dataset.open) { shut(); location.hash = 'recipe-' + o.dataset.open; return; }
