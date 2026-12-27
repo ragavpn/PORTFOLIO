@@ -659,7 +659,8 @@ function swapNames() {
   return swapIdx = list.sort((a, b) => b[0].length - a[0].length);
 }
 const SWAP_ALSO = { pepper: ['x-green-pepper', 'x-yellow-pepper'], 'x-green-pepper': ['pepper', 'x-yellow-pepper'], 'x-yellow-pepper': ['pepper', 'x-green-pepper'] };
-const swapIds = id => { let t = ' ' + (SWAPS[id] || '').toLowerCase().replace(/[^a-z ]/g, ' ') + ' '; const out = [...(SWAP_ALSO[id] || [])]; for (const [n, i] of swapNames()) { const k = ' ' + n + ' '; if (t.includes(k)) { if (i !== id && !out.includes(i)) out.push(i); t = t.split(k).join(' # '); } } return out; };
+const SWAP_ONLY = { garlic: ['x-garlic-powder'], 'x-garlic-powder': ['garlic'] };
+const swapIds = id => { if (SWAP_ONLY[id]) return SWAP_ONLY[id]; let t = ' ' + (SWAPS[id] || '').toLowerCase().replace(/[^a-z ]/g, ' ') + ' '; const out = [...(SWAP_ALSO[id] || [])]; for (const [n, i] of swapNames()) { const k = ' ' + n + ' '; if (t.includes(k)) { if (i !== id && !out.includes(i)) out.push(i); t = t.split(k).join(' # '); } } return out; };
 const swapReady = id => { const s = swapIds(id); return !s.length || s.some(got); };
 const swapTags = id => { const s = swapIds(id); return `<span class="swaptags">${s.length ? s.map(i => got(i) ? `<span class="swaptag ok">&#10003; ${esc(info(i).n)} in your pantry</span>` : `<span class="swaptag no">${esc(info(i).n)}: not in your pantry</span>`).join('') : (/^leave (it|them) out/i.test(SWAPS[id] || '') ? '<span class="swaptag ok">&#10003; Nothing to buy</span>' : '')}</span>`; };
 /* everything on this recipe that is missing and can be made or swapped, in one pop-up */
