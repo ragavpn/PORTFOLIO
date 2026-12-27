@@ -604,3 +604,4 @@ html.live body:not(.owner) [data-sug]{opacity:.5;cursor:not-allowed}
 /* wall polaroids: the recipe's name over the date */
 .pol em b{display:block;font-weight:400;white-space:normal;text-wrap:balance;line-height:.92;margin-bottom:.14em}
 .pol em b+span{display:block;font-size:.72em;opacity:.8}
+#snapn,#linkn{display:block;width:100%;min-height:50px;margin-top:4px;padding:4px 10px;border:2px solid #4A2A1C;border-radius:3px;background:#FBF3E2;font:400 17px/1 var(--co);color:inherit;box-sizing:border-box}

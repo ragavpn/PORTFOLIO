@@ -1246,7 +1246,7 @@ function leaveGlobe() { globe?.stop(); globe = null; }
 let board = null, fresh = null, snapWall = null;
 const iso = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const penDate = d => { const x = new Date(d + 'T12:00'); return isNaN(x) ? '' : x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
-const wallList = () => ofKind('w').map(([id, w]) => ({ id, w, src: w.asset ? blobUrl(w.asset) : w.pic, date: penDate(w.d), name: w.r ? recipe(w.r)?.name : '', dx: w.dx, dy: w.dy })).filter(p => p.src).sort((a, b) => b.w.d.localeCompare(a.w.d) || b.w.at - a.w.at);
+const wallList = () => ofKind('w').map(([id, w]) => ({ id, w, src: w.asset ? blobUrl(w.asset) : w.pic, date: penDate(w.d), name: w.r ? recipe(w.r)?.name : '', title: w.n || '', dx: w.dx, dy: w.dy })).filter(p => p.src).sort((a, b) => b.w.d.localeCompare(a.w.d) || b.w.at - a.w.at);
 // one board for each month; the plates on the steel rail switch between them
 let wallMonth = '';
 function drawCollage(from = 0) {
@@ -1261,7 +1261,7 @@ function drawCollage(from = 0) {
 }
 function lookAt(id) {
   const p = wallList().find(x => x.id === id); if (!p) return;
-  popUp(`<div class="lookpic"><div class="pol"><i><img src="${esc(p.src)}" alt="${esc(p.name || 'Your picture')}"></i><em>${p.name ? `<b>${esc(p.name)}</b>` : ''}<span>${esc(p.date)}</span></em></div><div class="btns">${p.name ? `<button type="button" class="lime" data-shut data-open="${esc(p.w.r)}">Take me to the recipe</button>` : `<button type="button" class="lime" data-linkr="${esc(id)}">Link a recipe</button>`}<button type="button" class="inkb" data-off="${esc(id)}">Take it down</button></div></div>`, 'bareup');
+  popUp(`<div class="lookpic"><div class="pol"><i><img src="${esc(p.src)}" alt="${esc(p.title || p.name || 'Your picture')}"></i><em>${p.title ? `<b>${esc(p.title)}</b>` : ''}<span>${esc(p.date)}</span></em></div><div class="btns">${p.name ? `<button type="button" class="lime" data-shut data-open="${esc(p.w.r)}">Take me to the recipe</button>` : `<button type="button" class="lime" data-linkr="${esc(id)}">Link a recipe</button>`}<button type="button" class="line" data-linkr="${esc(id)}">${p.title ? 'Edit' : 'Name it'}</button><button type="button" class="inkb" data-off="${esc(id)}">Take it down</button></div></div>`, 'bareup');
 }
 dlg.addEventListener('click', e => {
   const t = e.target.closest('[data-off]'); if (!t) return; if (!t.dataset.sure) { t.dataset.sure = 1; t.textContent = 'Really? Tap again'; return; }
@@ -1299,23 +1299,27 @@ document.addEventListener('focusout', e => {
 dlg.addEventListener('click', e => { const t = e.target.closest('[data-linkr]'); if (!t) return; popDown(); linkPanel(t.dataset.linkr); });
 function linkPanel(id) {
   const p = wallList().find(x => x.id === id); if (!p) return;
-  panel(`<h2 id="ptitle">Link a recipe</h2><div class="snap"><div class="pol"><i><img src="${esc(p.src)}" alt="Your picture"></i><em>${esc(p.date)}</em></div><div>
-    <label>Which recipe is this?${rpick('linkr-' + id)}</label>
+  panel(`<h2 id="ptitle">${p.w.r ? 'Edit the picture' : 'Link a recipe'}</h2><div class="snap"><div class="pol"><i><img src="${esc(p.src)}" alt="Your picture"></i><em>${esc(p.date)}</em></div><div>
+    <label>Name of the dish<input type="text" id="linkn" maxlength="60" value="${esc(p.title)}" placeholder="What did you make?" autocomplete="off"></label>
+    <label>Recipe, if it was one${rpick('linkr-' + id, p.w.r || '')}</label>
     <button type="button" class="lime" data-linksave="${esc(id)}" style="width:100%" disabled>Save</button></div></div>`);
-  $('#panel .rpickq')?.focus({ preventScroll: true });
+  $(p.title ? '#panel .rpickq' : '#linkn')?.focus({ preventScroll: true });
 }
-$('#panel').addEventListener('change', e => { const h = e.target; if (!h.id?.startsWith('linkr-')) return; const b = $('#panel [data-linksave]'); if (b) b.disabled = !h.value; });
+const linkDirty = () => { const b = $('#panel [data-linksave]'); if (!b) return; const w = get('w-' + b.dataset.linksave) || {}; b.disabled = ($('#linkn')?.value.trim() || '') === (w.n || '') && ($('#linkr-' + b.dataset.linksave)?.value || '') === (w.r || ''); };
+$('#panel').addEventListener('change', e => { if (e.target.id?.startsWith('linkr-')) linkDirty(); });
+$('#panel').addEventListener('input', e => { if (e.target.id === 'linkn') linkDirty(); });
 $('#panel').addEventListener('click', e => {
   const b = e.target.closest('[data-linksave]'); if (!b) return; const id = b.dataset.linksave, w = get('w-' + id), r = $('#linkr-' + id)?.value;
-  if (!w || !r) return;
-  if (put('w-' + id, { ...w, r }) === false) return toast('Sign in to link a recipe');
-  shut(); toast('Linked to ' + (recipe(r)?.name || 'the recipe')); if (view === 'wall') drawCollage();
+  if (!w) return; const n = $('#linkn')?.value.trim().slice(0, 60) || '', nw = { ...w }; delete nw.r; delete nw.n; if (r) nw.r = r; if (n) nw.n = n;
+  if (put('w-' + id, nw) === false) return toast('Sign in to change the wall');
+  shut(); toast(r && r !== w.r ? 'Linked to ' + (recipe(r)?.name || 'the recipe') : 'Saved'); if (view === 'wall') drawCollage();
 });
 /* taking the picture: everything can change until it goes up */
 function snapPanel(rid = '') {
   snapWall = { rid, d: iso(), blob: null, url: '', cam: null };
   panel(`<h2 id="ptitle">For the collage wall</h2><div class="snap"><div class="pol"><i id="snapv"></i><em id="snapd"></em></div><div>
     <div class="btns" id="snapb"></div><label>Date<input type="date" id="snapday" value="${snapWall.d}" max="${iso()}"></label>
+    <label>Name of the dish<input type="text" id="snapn" maxlength="60" placeholder="What did you make?" autocomplete="off"></label>
     <label>Recipe, if it was one${rpick('snapr', rid)}</label>
     <p class="snapmsg" id="snapm" role="status"></p><button type="button" class="lime" data-pin style="width:100%" disabled>Put it on the wall</button></div></div><input type="file" id="snapf" accept="image/*" hidden>`, () => { snapOff(); URL.revokeObjectURL(snapWall?.url); snapWall = null; });
   drawSnap();
@@ -1343,7 +1347,7 @@ $('#panel').addEventListener('click', async e => {
   else if ('pin' in d) {
     t.disabled = true; $('#snapm').textContent = 'Putting it up';
     try {
-      const w = { d: s.d, at: Date.now(), ...(s.rid ? { r: s.rid } : {}) };
+      const n = $('#snapn')?.value.trim().slice(0, 60), w = { d: s.d, at: Date.now(), ...(n ? { n } : {}), ...(s.rid ? { r: s.rid } : {}) };
       if (caps.keep) w.asset = (await caps.keep.upload(s.blob)).id;
       else { const b = await createImageBitmap(s.blob), small = await squareOf(b, b.width, b.height, 520); w.pic = await new Promise(y => { const r = new FileReader(); r.onload = () => y(r.result); r.readAsDataURL(small); }); }
       fresh = Date.now().toString(36); put('w-' + fresh, w); shut(); if (view === 'wall') drawCollage(); else location.hash = 'wall';
