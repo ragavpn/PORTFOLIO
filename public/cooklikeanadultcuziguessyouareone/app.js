@@ -1324,7 +1324,7 @@ document.addEventListener('click', e => { if (!e.target.closest('[data-nodemo]')
 let view = '';
 function drawDock() {
   const on = view === 'recipe' ? 'recipes' : view;
-  $('#dock').innerHTML = [['tray', 'Tray'], ['recipes', 'Recipes'], ['cuisines', 'Cuisines'], ['reels', 'Reels'], ['wall', 'Wall'], ['pantry', 'Pantry'], ['add', 'Add']].map(([k, n]) => `<a href="#${k}" ${on === k ? 'aria-current="page"' : ''}>${n}</a>`).join('') + (caps.think || LIVE ? `<button type="button" data-ask aria-label="Talk to the kitchen, live">${MIC}</button>` : '') + (caps.see || LIVE ? `<button type="button" data-shop aria-label="Add food from photos">${CAM}</button>` : '');
+  $('#dock').innerHTML = [['tray', 'Tray'], ['recipes', 'Recipes'], ['cuisines', 'Cuisines'], ['reels', 'Reels'], ['wall', 'Wall'], ['pantry', 'Pantry'], ['add', 'Add']].map(([k, n]) => `<a href="#${k}" ${on === k ? 'aria-current="page"' : ''}>${n}</a>`).join('') + '<span class="dockx">' + (caps.think || LIVE ? `<button type="button" data-ask aria-label="Talk to the kitchen, live">${MIC}</button>` : '') + (caps.see || LIVE ? `<button type="button" data-shop aria-label="Add food from photos">${CAM}</button>` : '') + '</span>';
 }
 $('#dock').addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return; if ('ask' in t.dataset) openLive(); else if ('shop' in t.dataset) photoPanel(); });
 document.addEventListener('click', e => {
