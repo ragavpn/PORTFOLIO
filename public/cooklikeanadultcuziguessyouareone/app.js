@@ -73,7 +73,7 @@ async function connectLive() {
     const e = (s?.user?.email || '').toLowerCase(), was = BB.owner;
     BB.owner = !!e && e === BB.email; document.body.classList.toggle('owner', BB.owner); caps.keep = BB.owner ? BB.keep : null;
     if (e && !BB.owner) { await sb.auth.signOut(); waitlist(s.user.email, s.user.user_metadata?.full_name || ''); }
-    if (BB.owner) Object.keys(waiting).forEach(push);
+    if (BB.owner) { Object.keys(waiting).forEach(push); if (!was) pull(true); }
     if (was !== BB.owner) { refresh(); drawDock(); if (view === 'add' && !BB.owner) location.hash = 'tray'; }
     if (view === 'signin') drawSeat();
   };
@@ -85,7 +85,13 @@ let pulled = 0;
 async function pull(now) {
   if (!now && Date.now() - pulled < 20000) return; pulled = Date.now();
   const { data, error } = await BB.sb.from('docs').select('id,data');
-  if (error || !data?.length) return;
+  if (error) return;
+  if (!data.length) { // a new database: the owner's first sign-in fills it with the cookbook as it ships
+    if (!BB.owner) return;
+    const rows = Object.entries(docs).filter(([k]) => !k.startsWith('c-')).map(([id, v]) => ({ id, data: v }));
+    for (let i = 0; i < rows.length; i += 40) { const { error: e } = await BB.sb.from('docs').upsert(rows.slice(i, i + 40)); if (e) return toast('The cookbook did not copy over yet. Sign in again to retry.'); }
+    return;
+  }
   const next = {}; data.forEach(r => { next[r.id] = r.data; });
   for (const id in docs) if (id.startsWith('c-')) next[id] = docs[id];
   for (const id in waiting) { if (waiting[id] === null) delete next[id]; else next[id] = waiting[id]; }

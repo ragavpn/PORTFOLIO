@@ -1,7 +1,7 @@
 /* The live site's link to Supabase. The key below is the public one: it only lets a visitor read the cookbook and join
    the waitlist. Every change is checked by the database itself, which accepts it only from the owner's signed-in Gmail. */
 (() => {
-  const CFG = { url: '', key: '', email: 'ragavpn2005@gmail.com' };
+  const CFG = { url: 'https://kuejdhcdirilkotouape.supabase.co', key: 'sb_publishable_yHt1ozQ9Gw3H0PANVEIxHQ_yVxwZrSW', email: 'ragavpn2005@gmail.com' };
   if (!CFG.url || !window.supabase) return;
   document.documentElement.classList.add('live');
   const sb = supabase.createClient(CFG.url, CFG.key, { auth: { flowType: 'pkce', persistSession: true, detectSessionInUrl: true } });

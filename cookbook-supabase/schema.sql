@@ -8,8 +8,8 @@ create table if not exists public.docs (
 );
 alter table public.docs enable row level security;
 
-create or replace function public.is_owner() returns boolean language sql stable as $$
-  select coalesce(lower(auth.jwt() ->> 'email') = 'ragavpn2005@gmail.com', false)
+create or replace function public.is_owner() returns boolean language sql stable set search_path = '' as $$
+  select coalesce(lower(auth.jwt() ->> 'email') = 'ragavpn2005@gmail.com' and auth.jwt() -> 'app_metadata' ->> 'provider' = 'google', false)
 $$;
 
 drop policy if exists "anyone reads the cookbook" on public.docs;
@@ -42,3 +42,19 @@ drop policy if exists "only the owner changes pictures" on storage.objects;
 create policy "only the owner changes pictures" on storage.objects for update to authenticated using (bucket_id = 'pics' and public.is_owner());
 drop policy if exists "only the owner removes pictures" on storage.objects;
 create policy "only the owner removes pictures" on storage.objects for delete to authenticated using (bucket_id = 'pics' and public.is_owner());
+
+-- emails the owner through the waitlist-notify function when someone joins (deployed with verify_jwt off; it re-reads the row itself)
+create extension if not exists pg_net with schema extensions;
+create or replace function public.waitlist_notify() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform net.http_post(
+    url := 'https://kuejdhcdirilkotouape.supabase.co/functions/v1/waitlist-notify',
+    body := jsonb_build_object('record', jsonb_build_object('id', new.id)),
+    headers := '{"Content-Type":"application/json"}'::jsonb
+  );
+  return new;
+end $$;
+revoke execute on function public.waitlist_notify() from public, anon, authenticated;
+drop trigger if exists waitlist_notify on public.waitlist;
+create trigger waitlist_notify after insert on public.waitlist for each row execute function public.waitlist_notify();
