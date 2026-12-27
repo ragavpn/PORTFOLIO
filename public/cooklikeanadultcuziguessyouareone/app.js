@@ -1343,7 +1343,7 @@ function refresh() {                                     // something changed un
   if (view === 'tray' && !whip) drawHome(); if (view === 'pantry') drawPantry();
   if (view === 'recipes') { if (document.activeElement?.id === 'find') drawWall(); else drawRecipes(); }
   if (view === 'reels') { if (document.activeElement?.id === 'rfind') drawReelWall(); else drawReels(); }
-  if (view === 'recipe') drawRecipe(); if (view) drawDock();
+  if (view === 'recipe') drawRecipe(); if (view === 'wall') drawCollage(); if (view) drawDock();
 }
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (view === 'tray') drawHome(); if (view === 'pantry') { drawPantry(); } if (view === 'recipe') drawRecipe(); if (view === 'signin' && !$('#signin').contains(document.activeElement)) drawSeat(); }, 120); });
 addEventListener('hashchange', () => { if ($('#panel').querySelector('#chat')) { go(); return; } shut(); go(); });
