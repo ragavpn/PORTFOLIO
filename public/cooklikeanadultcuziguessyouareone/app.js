@@ -235,7 +235,7 @@ const REEL = '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"
 const reelUrl = v => { const m = String(v || '').trim().match(/^(?:https:\/\/)?(?:www\.)?instagram\.com\/(?:[\w.]+\/)?(reels?|p)\/([\w-]{5,40})/i); return m ? `https://www.instagram.com/${m[1].toLowerCase() === 'p' ? 'p' : 'reel'}/${m[2]}/` : null; };
 /* the source on Instagram, where it can also be saved; samples have none */
 const reel = (s, html, cls) => { const u = reelUrl(s[2]); return u ? `<a class="${cls}" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${html}</a>` : `<button type="button" class="${cls}" data-noreel>${html}</button>`; };
-const LOGO = '<div class="logo">Belt&amp;<br>Bowl</div>';
+const LOGO = '<div class="logo">Cook like<br>an adult<small>cuz i guess you are one</small></div>';
 const SKINS = i => 'c' + (i + (i >> 2)) % 4;                 // neighbours never share a colour
 
 let toastT;
