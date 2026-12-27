@@ -506,3 +506,7 @@ input[type=date]::-webkit-calendar-picker-indicator{display:none}
 .calfoot button{min-height:42px;flex:1;font-size:17px}
 .calfoot button[disabled]{opacity:.4}
 #panel select,.snap select{appearance:none;-webkit-appearance:none;padding-right:44px!important;background-image:linear-gradient(45deg,transparent 50%,var(--ink) 50%),linear-gradient(-45deg,transparent 50%,var(--ink) 50%);background-position:right 22px center,right 15px center;background-size:7px 7px;background-repeat:no-repeat}
+
+.blocks.solo{grid-template-columns:minmax(0,560px);justify-content:center}
+.seathome:has(.solo){min-height:calc(100vh - 120px);display:flex;flex-direction:column;justify-content:center}
+.seathome:has(.solo) .top{display:flex;justify-content:center;text-align:center}
