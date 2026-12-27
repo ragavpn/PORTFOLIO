@@ -1217,18 +1217,59 @@ function drawCollage(from = 0) {
 }
 function lookAt(id) {
   const p = wallList().find(x => x.id === id); if (!p) return;
-  popUp(`<div class="lookpic"><div class="pol"><i><img src="${esc(p.src)}" alt="${esc(p.name || 'Your picture')}"></i><em>${esc(p.date)}</em></div><div class="btns">${p.name ? `<button type="button" class="lime" data-shut data-open="${esc(p.w.r)}">Take me to the recipe</button>` : ''}<button type="button" class="inkb" data-off="${esc(id)}">Take it down</button></div></div>`, 'bareup');
+  popUp(`<div class="lookpic"><div class="pol"><i><img src="${esc(p.src)}" alt="${esc(p.name || 'Your picture')}"></i><em>${esc(p.date)}</em></div><div class="btns">${p.name ? `<button type="button" class="lime" data-shut data-open="${esc(p.w.r)}">Take me to the recipe</button>` : `<button type="button" class="lime" data-linkr="${esc(id)}">Link a recipe</button>`}<button type="button" class="inkb" data-off="${esc(id)}">Take it down</button></div></div>`, 'bareup');
 }
 dlg.addEventListener('click', e => {
   const t = e.target.closest('[data-off]'); if (!t) return; if (!t.dataset.sure) { t.dataset.sure = 1; t.textContent = 'Really? Tap again'; return; }
   const id = t.dataset.off, n = $(`#collage [data-p="${CSS.escape(id)}"]`); popDown(); put('w-' + id, null); if (n) board.take(n); toast('Taken down');
+});
+/* a recipe box you can type in: the list narrows as you type */
+const rpick = (id, rid = '') => { const r = rid ? recipe(rid) : null; return `<span class="rpick"><input type="text" class="rpickq" value="${esc(r?.name || '')}" placeholder="Type to find a recipe" autocomplete="off" role="combobox" aria-label="Recipe" aria-expanded="false" aria-autocomplete="list" aria-controls="${id}-list"><input type="hidden" id="${id}" value="${esc(r ? rid : '')}"><button type="button" class="rpickx" aria-label="Clear the recipe" ${r ? '' : 'hidden'}>&#215;</button><ul class="rpicklist" id="${id}-list" role="listbox" hidden></ul></span>`; };
+function rpickShow(q) {
+  const ul = q.closest('.rpick').querySelector('.rpicklist'), w = q.value.trim().toLowerCase(), all = [...recipes()].sort((a, b) => a.name.localeCompare(b.name));
+  const hits = (w ? all.filter(r => r.name.toLowerCase().includes(w)).sort((a, b) => b.name.toLowerCase().startsWith(w) - a.name.toLowerCase().startsWith(w)) : all).slice(0, 50);
+  ul.innerHTML = hits.length ? hits.map((r, i) => `<li role="option" data-rid="${esc(r.id)}" class="${i ? '' : 'hi'}">${esc(r.name)}</li>`).join('') : '<li class="none">No recipe by that name</li>';
+  ul.hidden = false; q.setAttribute('aria-expanded', 'true');
+}
+function rpickSet(box, rid) {
+  const q = box.querySelector('.rpickq'), h = box.querySelector('input[type=hidden]');
+  h.value = rid; q.value = rid ? recipe(rid)?.name || '' : ''; box.querySelector('.rpickx').hidden = !rid; box.querySelector('.rpicklist').hidden = true; q.setAttribute('aria-expanded', 'false');
+  h.dispatchEvent(new Event('change', { bubbles: true }));
+}
+document.addEventListener('focusin', e => { if (e.target.matches?.('.rpickq')) rpickShow(e.target); });
+document.addEventListener('input', e => { if (e.target.matches?.('.rpickq')) rpickShow(e.target); });
+document.addEventListener('mousedown', e => { const li = e.target.closest?.('.rpicklist li[data-rid]'); if (li) { e.preventDefault(); rpickSet(li.closest('.rpick'), li.dataset.rid); } });
+document.addEventListener('click', e => { const x = e.target.closest?.('.rpickx'); if (x) rpickSet(x.closest('.rpick'), ''); });
+document.addEventListener('keydown', e => {
+  const q = e.target; if (!q.matches?.('.rpickq')) return;
+  const ul = q.closest('.rpick').querySelector('.rpicklist'), items = [...ul.querySelectorAll('li[data-rid]')], i = items.findIndex(x => x.classList.contains('hi'));
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (ul.hidden) return rpickShow(q); const n = items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]; items.forEach(x => x.classList.remove('hi')); n?.classList.add('hi'); n?.scrollIntoView({ block: 'nearest' }); }
+  else if (e.key === 'Enter' && !ul.hidden && items[i]) { e.preventDefault(); rpickSet(q.closest('.rpick'), items[i].dataset.rid); }
+  else if (e.key === 'Escape' && !ul.hidden) { e.stopPropagation(); ul.hidden = true; q.setAttribute('aria-expanded', 'false'); }
+}, true);
+document.addEventListener('focusout', e => {
+  if (!e.target.matches?.('.rpickq')) return; const q = e.target, box = q.closest('.rpick');
+  setTimeout(() => { if (box.contains(document.activeElement)) return; box.querySelector('.rpicklist').hidden = true; q.setAttribute('aria-expanded', 'false'); const h = box.querySelector('input[type=hidden]'); if (!q.value.trim()) { if (h.value) rpickSet(box, ''); } else q.value = h.value ? recipe(h.value)?.name || '' : ''; }, 150);
+});
+/* a picture on the wall without a recipe can be linked to one later */
+dlg.addEventListener('click', e => {
+  const t = e.target.closest('[data-linkr]'), no = e.target.closest('[data-linkno]');
+  if (no) return lookAt(no.dataset.linkno);
+  if (!t) return; const id = t.dataset.linkr;
+  t.closest('.btns').outerHTML = `<div class="linkr"><p class="mo">Which recipe is this?</p>${rpick('linkr-' + id)}<button type="button" class="inkb" data-linkno="${esc(id)}">Cancel</button></div>`;
+  dlg.querySelector('.linkr .rpickq')?.focus();
+});
+document.addEventListener('change', e => {
+  const h = e.target; if (!h.id?.startsWith('linkr-') || !h.value) return; const id = h.id.slice(6), w = get('w-' + id); if (!w) return;
+  if (put('w-' + id, { ...w, r: h.value }) === false) return toast('Sign in to link a recipe');
+  toast('Linked to ' + (recipe(h.value)?.name || 'the recipe')); lookAt(id); if (view === 'wall') drawCollage();
 });
 /* taking the picture: everything can change until it goes up */
 function snapPanel(rid = '') {
   snapWall = { rid, d: iso(), blob: null, url: '', cam: null };
   panel(`<h2 id="ptitle">For the collage wall</h2><div class="snap"><div class="pol"><i id="snapv"></i><em id="snapd"></em></div><div>
     <div class="btns" id="snapb"></div><label>Date<input type="date" id="snapday" value="${snapWall.d}" max="${iso()}"></label>
-    <label>Recipe, if it was one<select id="snapr"><option value="">No recipe</option>${[...recipes()].sort((a, b) => a.name.localeCompare(b.name)).map(r => `<option value="${esc(r.id)}" ${r.id === rid ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
+    <label>Recipe, if it was one${rpick('snapr', rid)}</label>
     <p class="snapmsg" id="snapm" role="status"></p><button type="button" class="lime" data-pin style="width:100%" disabled>Put it on the wall</button></div></div><input type="file" id="snapf" accept="image/*" hidden>`, () => { snapOff(); URL.revokeObjectURL(snapWall?.url); snapWall = null; });
   drawSnap();
 }

@@ -477,7 +477,7 @@ button.row:hover{text-decoration:line-through}
 @media(min-width:761px) and (max-width:1180px){#collage .prn{bottom:calc(84px + env(safe-area-inset-bottom));height:104px;border-radius:16px}#collage .prn .lime{top:36px}#collage .prn u{bottom:9px}#collage .slot{bottom:182px}#wall{padding-bottom:210px}}
 
 /* ---- the live site: visitors look, only the signed-in owner sees the buttons that change things ---- */
-html.live body:not(.owner) :is([data-star],.keep,[data-delrecipe],[data-mergeon],[data-merge],[data-split],[data-main],[data-towall],[data-done],[data-stock],[data-photos],[data-used],[data-putin],[data-tog],[data-nodemo],#panel .pair,#collage .prn,#collage .slot,.lookpic [data-off]){display:none!important}
+html.live body:not(.owner) :is([data-star],.keep,[data-delrecipe],[data-mergeon],[data-merge],[data-split],[data-main],[data-towall],[data-done],[data-stock],[data-photos],[data-used],[data-putin],[data-tog],[data-nodemo],#panel .pair,#collage .prn,#collage .slot,.lookpic [data-off],.lookpic [data-linkr]){display:none!important}
 .wait{display:grid;gap:12px;max-width:380px;padding:6px}.wait h2{margin:0;font:400 30px/1 var(--an);text-transform:uppercase}.wait p{margin:0}.wait label{display:grid;gap:4px;font:400 15px/1 var(--an);text-transform:uppercase}.wait input{font:16px 'Archivo',sans-serif;padding:10px;border:2px solid var(--ink);border-radius:4px;background:#fffdf7}.waitmsg{min-height:1.2em;font-size:14px}
 
 /* ---- our own calendar and select arrows ---- */
@@ -528,3 +528,17 @@ input[type=date]::-webkit-calendar-picker-indicator{display:none}
 .abouti:hover{transform:scale(1.1)}
 #about.open .abouti{opacity:0;pointer-events:none}
 @media(max-width:1100px){#about{right:10px;bottom:calc(76px + env(safe-area-inset-bottom))}.aboutbox{max-width:calc(100vw - 20px)}}
+
+/* ---- a recipe box you can type in ---- */
+.rpick{position:relative;display:block;margin-top:4px}
+#panel input.rpickq,.lookpic input.rpickq,input.rpickq{display:block;width:100%;min-height:50px;padding:4px 40px 4px 10px;border:2px solid #4A2A1C;border-radius:3px;background:#FBF3E2;box-shadow:none;font:400 17px/1.2 'Archivo',system-ui,sans-serif;color:var(--ink)}
+.rpickq::placeholder{color:#7a6658}
+.rpickx{position:absolute;right:8px;top:25px;translate:0 -50%;width:30px;height:30px;display:grid;place-items:center;border-radius:50%;font:400 20px/1 'Archivo',sans-serif;color:var(--ink)}
+.rpickx:hover,.rpickx:focus-visible{background:var(--ink);color:var(--wh)}
+.rpicklist{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:40;max-height:260px;overflow:auto;margin:0;padding:4px;list-style:none;background:#FBF3E2;border:2px solid #4A2A1C;border-radius:3px;box-shadow:4px 6px 0 rgba(29,26,24,.85);text-align:left}
+.rpicklist li{padding:9px 10px;border-radius:3px;cursor:pointer;font:400 16px/1.25 'Archivo',system-ui,sans-serif;color:var(--ink)}
+.rpicklist li.hi,.rpicklist li:hover{background:var(--ye)}
+.rpicklist li.none{cursor:default;color:#6d5a4c}
+.linkr{display:grid;gap:10px;width:min(360px,80vw);margin:14px auto 0;text-align:left}
+.linkr .mo{margin:0;color:var(--wh)}
+.linkr .inkb{justify-self:start}
