@@ -517,7 +517,7 @@ input[type=date]::-webkit-calendar-picker-indicator{display:none}
 .swaps li.cant{opacity:.62}
 
 /* ---- what the site is, and its privacy policy, on every page ---- */
-#about{position:fixed;left:14px;bottom:14px;z-index:30;max-width:300px;padding:9px 12px;background:url(img/paper.jpg) 50%/cover;box-shadow:0 8px 18px rgba(0,0,0,.35);font:400 11.5px/1.45 'Archivo',system-ui,sans-serif;color:var(--ink);opacity:.92}
+#about{position:fixed;right:14px;bottom:14px;z-index:30;max-width:300px;padding:9px 12px;background:url(img/paper.jpg) 50%/cover;box-shadow:0 8px 18px rgba(0,0,0,.35);font:400 11.5px/1.45 'Archivo',system-ui,sans-serif;color:var(--ink);opacity:.92}
 #about p{margin:0}#about a{color:var(--rd);font-weight:600}
 @media(max-width:1100px){#about{position:static;max-width:none;margin:0;padding:10px 16px 96px;box-shadow:none;background:var(--wh)}}
 body:has(#tray:not([hidden])) #about,body:has(#pantry:not([hidden])) #about,body:has(#cuisines:not([hidden])) #about,body:has(#wall:not([hidden])) #about{max-width:260px}
