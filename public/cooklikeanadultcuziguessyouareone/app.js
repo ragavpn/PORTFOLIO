@@ -12,15 +12,31 @@ const clamp = (a, x, b) => Math.max(a, Math.min(b, x));
 const KEY = 'belt-and-bowl';
 let docs = {};
 try { docs = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+/* the live site: everyone reads the cookbook, only its owner, signed in, can change it (the database checks that too) */
+const LIVE = !!window.BB;
+if (LIVE) docs = { ...(typeof MINE === 'object' ? MINE : {}), ...Object.fromEntries(Object.entries(docs).filter(([k]) => k.startsWith('c-'))) };
+const mineOnly = id => LIVE && !id.startsWith('c-');
 let coll = null, waiting = {}, chain = {};
 const get = id => docs[id];
 const ofKind = k => Object.keys(docs).filter(i => i.startsWith(k + '-')).map(i => [i.slice(2), docs[i]]);
 function mirror() { try { localStorage.setItem(KEY, JSON.stringify(docs)); } catch {} }
 function put(id, val) {
+  if (mineOnly(id) && !BB.owner) return false;
   if (val === null) delete docs[id]; else docs[id] = val;
   mirror(); waiting[id] = val; push(id);
 }
 function push(id) {
+  if (LIVE) {
+    if (!mineOnly(id)) { delete waiting[id]; return; }
+    if (!BB.owner) return;
+    chain[id] = (chain[id] || Promise.resolve()).then(async () => {
+      if (!(id in waiting)) return;
+      const v = waiting[id];
+      const { error } = v === null ? await BB.sb.from('docs').delete().eq('id', id) : await BB.sb.from('docs').upsert({ id, data: v, updated_at: new Date().toISOString() });
+      if (error) toast('That did not save. Check you are online and signed in.'); else if (waiting[id] === v) delete waiting[id];
+    });
+    return;
+  }
   if (!coll) return;
   chain[id] = (chain[id] || Promise.resolve()).then(async () => {
     if (!(id in waiting)) return;
@@ -32,6 +48,7 @@ function push(id) {
   });
 }
 async function connect() {
+  if (LIVE) return connectLive();
   if (!window.claude?.use) return;
   const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]);
   const uid = db && user && await user.id();
@@ -50,6 +67,45 @@ async function connect() {
   }, () => {});
 }
 const sorted = o => Object.keys(o).sort().map(k => [k, Object.keys(o[k]).sort().map(j => [j, o[k][j]])]);
+async function connectLive() {
+  const sb = BB.sb; if (!sb) return;
+  const who = async s => {
+    const e = (s?.user?.email || '').toLowerCase(), was = BB.owner;
+    BB.owner = !!e && e === BB.email; document.body.classList.toggle('owner', BB.owner); caps.keep = BB.owner ? BB.keep : null;
+    if (e && !BB.owner) { await sb.auth.signOut(); waitlist(s.user.email, s.user.user_metadata?.full_name || ''); }
+    if (BB.owner) Object.keys(waiting).forEach(push);
+    if (was !== BB.owner) { refresh(); drawDock(); if (view === 'add' && !BB.owner) location.hash = 'tray'; }
+    if (view === 'signin') drawSeat();
+  };
+  const { data } = await sb.auth.getSession(); await who(data.session);
+  sb.auth.onAuthStateChange((ev, s) => { if (ev !== 'INITIAL_SESSION') setTimeout(() => who(s), 0); });
+  await pull(true); addEventListener('focus', () => pull());
+}
+let pulled = 0;
+async function pull(now) {
+  if (!now && Date.now() - pulled < 20000) return; pulled = Date.now();
+  const { data, error } = await BB.sb.from('docs').select('id,data');
+  if (error || !data?.length) return;
+  const next = {}; data.forEach(r => { next[r.id] = r.data; });
+  for (const id in docs) if (id.startsWith('c-')) next[id] = docs[id];
+  for (const id in waiting) { if (waiting[id] === null) delete next[id]; else next[id] = waiting[id]; }
+  const same = JSON.stringify(sorted(next)) === JSON.stringify(sorted(docs));
+  docs = next; mirror(); if (!same) refresh();
+}
+/* anyone else who signs in or asks for an account lands here */
+function waitlist(email = '', name = '') {
+  popUp(`<form class="wait" data-wait><h2>Join the waitlist</h2><p>Belt &amp; Bowl is one person's kitchen for now. Leave your email and you'll hear when it opens to everyone.</p>
+    <label>Name<input name="n" autocomplete="name" maxlength="80" value="${esc(name)}"></label><label>Email<input name="e" type="email" required maxlength="200" autocomplete="email" value="${esc(email)}"></label>
+    <button class="lime">Join the waitlist</button><p class="waitmsg" role="status"></p></form>`);
+}
+document.addEventListener('submit', async e => {
+  const f = e.target.closest('[data-wait]'); if (!f) return; e.preventDefault();
+  const b = f.querySelector('button'), m = f.querySelector('.waitmsg'), email = f.e.value.trim().toLowerCase(), name = f.n.value.trim();
+  b.disabled = true; m.textContent = 'Adding you';
+  const { error } = await BB.sb.from('waitlist').insert({ email, name });
+  if (error && error.code !== '23505') { b.disabled = false; m.textContent = 'That did not go through. Try again in a moment.'; return; }
+  f.innerHTML = `<h2>You're on the list</h2><p>Thanks${name ? ', ' + esc(name.split(' ')[0]) : ''}. You'll get an email when Belt &amp; Bowl opens up.</p><button type="button" class="lime" data-shut>Back to the kitchen</button>`;
+});
 
 /* ================= ingredients ================= */
 const FRESH = ['veg', 'fruit', 'herb', 'dairy', 'meat'];
@@ -121,7 +177,7 @@ function stockUp(name, until, aisle) {                 // known or brand new, re
 const pic = (i, cls = '') => `<span class="pic ${cls}"><img ${from(i.img)} alt="" draggable="false">${i.letter ? `<b>${esc(i.letter)}</b>` : ''}</span>`;
 
 /* ================= recipes and stars ================= */
-const recipes = () => [...ofKind('r').filter(([, r]) => !r.into).map(([id, r]) => ({ ...r, id, own: true })), ...RECIPES.filter(r => !get('r-' + r.id))];
+const recipes = () => [...ofKind('r').filter(([, r]) => !r.into).map(([id, r]) => ({ ...r, id, own: true }))];  // only recipes from reels or added by hand; the samples in data.js stay out
 const recipe = id => recipes().find(r => r.id === id);
 const marks = id => get('m-' + id) || {};
 const cooked = id => { const m = marks(id); return m.tried ? Math.max(1, m.n || 1) : 0; };
@@ -158,7 +214,8 @@ function mise(r, S) {
   const b = S / 2.2 * .245 * 2 * .93;
   return `<div class="mise" style="--m:${S}px;--b:${b}px"><img src="img/tray1.webp" alt="">${[...r.ing].sort((a, b) => !!info(a[0]).letter - !!info(b[0]).letter).slice(0, 7).map(([id, , n], i) => { const [x, y] = WELL[ORDER[i]]; return pic(info(id, n), '').replace('<span', `<span style="left:${S / 2 + x * S / 2.2 - b / 2}px;top:${S / 2 + y * S / 2.2 - b / 2}px"`); }).join('')}</div>`;
 }
-const photo = r => r.asset ? '/_blob/' + encodeURIComponent(r.asset) : drawn.has(r.id.replace(/^ig-/, '')) ? `img/d/${r.id.replace(/^ig-/, '')}.webp` : r.photo;
+const blobUrl = a => LIVE ? BB.pic(a) : '/_blob/' + encodeURIComponent(a);
+const photo = r => r.asset ? blobUrl(r.asset) : drawn.has(r.id.replace(/^ig-/, '')) ? `img/d/${r.id.replace(/^ig-/, '')}.webp` : r.photo;
 const fit = (lines, max, px) => { const l = Math.max(...lines.map(x => x.length)); return `font-size:min(${max}px,${(px / l / .78).toFixed(1)}px)`; };
 const STAR = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.6L12 17.6l-5.8 3.1 1.1-6.6L2.6 9.5l6.5-.9z"/></svg>';
 const MIC = '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M12 3a3.4 3.4 0 0 1 3.4 3.4v5.2a3.4 3.4 0 0 1-6.8 0V6.4A3.4 3.4 0 0 1 12 3z" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
@@ -925,10 +982,18 @@ function drawSeat() {
     <section><h2>Your reel inbox</h2><p>Connect a second Instagram account of your own. Any cooking reel you send it from your main account turns into a recipe here.</p><form class="mail" data-inbox><label>Second account<input autocomplete="off" required maxlength="31" pattern="@?[A-Za-z0-9._]+" placeholder="@my.recipe.inbox"></label><button class="lime">Connect Instagram</button></form><small>It has to be a creator or business account, which is free to switch to. Only reels from your main account count, and it never replies to anyone.</small></section>
     <section><h2>Everything you saved</h2><p>Bring in all your saved reels in one go with the file Instagram gives you. Use it as often as you like. Reels that are already here get skipped.</p><button type="button" class="line" data-soon>Choose the Instagram file</button></section>
     <section><h2>Your account</h2><p>Your pantry, stars and recipes stay with your account and nobody else sees them.</p><button type="button" class="line" data-seat="door">Sign out</button></section></div></div>`;
+  if (LIVE) {
+    const mine = `<div class="wrap seathome"><header class="top"><h1 class="rough">Your kitchen</h1></header><div class="blocks"><section><h2>Signed in</h2><p>You're signed in as ${esc(BB.email)}. The edit buttons are on everywhere, and what you change shows for everyone.</p><button type="button" class="line" data-out>Sign out</button></section></div></div>`;
+    const ask = `<h1>Pull up<br>a stool</h1><p>This is my kitchen. Have a look around, every recipe is open.</p><hr class="dash">
+      <button type="button" class="way" data-g>${GOOG}Continue with Google</button><div class="or">or</div><button type="button" class="lime" data-joinwait style="width:100%">Create an account</button>`;
+    $('#signin').innerHTML = BB.owner ? mine : `<div class="seat"><div class="seatpic" aria-hidden="true">${mise(show, D)}</div><div class="slip ticket">${LOGO}${ask}</div></div>`;
+    return;
+  }
   $('#signin').innerHTML = seat === 'home' ? home : `<div class="seat"><div class="seatpic" aria-hidden="true">${mise(show, D)}</div><div class="slip ticket">${LOGO}<p class="prev">Preview. Nobody is signed in here.</p>${{ door, phone, code }[seat]}</div></div>`;
 }
 $('#signin').addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return; const d = t.dataset;
+  if (LIVE) { if ('g' in d) { t.disabled = true; BB.signIn().catch(() => { t.disabled = false; toast('Google did not open. Try again.'); }); } else if ('joinwait' in d) waitlist(); else if ('out' in d) BB.signOut(); return; }
   if (d.seat) { seat = d.seat; drawSeat(); scrollTo(0, 0); } else if (d.way) { seat = 'home'; drawSeat(); scrollTo(0, 0); toast(`${d.way} opens here on the live site`); } else if ('soon' in d) toast('This switches on with the live site');
 });
 $('#signin').addEventListener('submit', e => { e.preventDefault(); const f = e.target; if ('inbox' in f.dataset) return toast('Instagram opens here on the live site'); seat = f.dataset.next; drawSeat(); scrollTo(0, 0); $('#signin input')?.focus({ preventScroll: true }); });
@@ -1115,7 +1180,7 @@ function leaveGlobe() { globe?.stop(); globe = null; }
 let board = null, fresh = null, snapWall = null;
 const iso = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const penDate = d => { const x = new Date(d + 'T12:00'); return isNaN(x) ? '' : x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
-const wallList = () => ofKind('w').map(([id, w]) => ({ id, w, src: w.asset ? '/_blob/' + encodeURIComponent(w.asset) : w.pic, date: penDate(w.d), name: w.r ? recipe(w.r)?.name : '', dx: w.dx, dy: w.dy })).filter(p => p.src).sort((a, b) => b.w.d.localeCompare(a.w.d) || b.w.at - a.w.at);
+const wallList = () => ofKind('w').map(([id, w]) => ({ id, w, src: w.asset ? blobUrl(w.asset) : w.pic, date: penDate(w.d), name: w.r ? recipe(w.r)?.name : '', dx: w.dx, dy: w.dy })).filter(p => p.src).sort((a, b) => b.w.d.localeCompare(a.w.d) || b.w.at - a.w.at);
 // one board for each month; the plates on the steel rail switch between them
 let wallMonth = '';
 function drawCollage(from = 0) {
@@ -1182,7 +1247,7 @@ document.addEventListener('click', e => { if (!e.target.closest('[data-nodemo]')
 let view = '';
 function drawDock() {
   const on = view === 'recipe' ? 'recipes' : view;
-  $('#dock').innerHTML = [['tray', 'Tray'], ['recipes', 'Recipes'], ['cuisines', 'Cuisines'], ['reels', 'Reels'], ['wall', 'Wall'], ['pantry', 'Pantry'], ['add', 'Add']].map(([k, n]) => `<a href="#${k}" ${on === k ? 'aria-current="page"' : ''}>${n}</a>`).join('') + (caps.think ? `<button type="button" data-ask aria-label="Talk to the kitchen, live">${MIC}</button>` : '') + (caps.see ? `<button type="button" data-photos aria-label="Add food from photos">${CAM}</button>` : '');
+  $('#dock').innerHTML = [['tray', 'Tray'], ['recipes', 'Recipes'], ['cuisines', 'Cuisines'], ['reels', 'Reels'], ['wall', 'Wall'], ['pantry', 'Pantry'], ...(!LIVE || BB.owner ? [['add', 'Add']] : [])].map(([k, n]) => `<a href="#${k}" ${on === k ? 'aria-current="page"' : ''}>${n}</a>`).join('') + (caps.think ? `<button type="button" data-ask aria-label="Talk to the kitchen, live">${MIC}</button>` : '') + (caps.see ? `<button type="button" data-photos aria-label="Add food from photos">${CAM}</button>` : '');
 }
 $('#dock').addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return; if ('ask' in t.dataset) openLive(); else photoPanel(); });
 document.addEventListener('click', e => {
@@ -1199,14 +1264,14 @@ $('#back').addEventListener('click', goBack);
 function go() {
   const to = location.hash, home = trail.at(-2) === to; if (home) trail.pop(); else if (trail.at(-1) !== to) trail.push(to); onPage = to;
   const h = decodeURIComponent(location.hash.slice(1)), was = view;
-  view = h.startsWith('recipe-') ? 'recipe' : ['pantry', 'recipes', 'cuisines', 'reels', 'wall', 'add'].includes(h) ? h : 'tray';
+  view = h.startsWith('recipe-') ? 'recipe' : ['pantry', 'recipes', 'cuisines', 'reels', 'wall', 'signin'].includes(h) || (h === 'add' && (!LIVE || BB.owner)) ? h : 'tray';
   for (const v of ['tray', 'pantry', 'recipes', 'recipe', 'cuisines', 'reels', 'wall', 'add', 'signin']) $('#' + v).hidden = v !== view;
   if (was === 'pantry' && view !== 'pantry') resetPantry();
   if (view === 'recipe') { const id = h.slice(7); if (!keepStep && id !== cur) step = 0; keepStep = false; cur = id; drawRecipe(); }
   if (view !== 'recipes') picking = null; drawPickBar(); popDown(); document.body.dataset.view = view;
   if (view === 'recipes') drawRecipes(); if (view === 'reels') drawReels(); if (view === 'add') drawAdd();
   if (view === 'cuisines') drawCuisines(was); else leaveGlobe(); if (view === 'wall') drawCollage();
-  if (view === 'signin') drawSeat(); $('#me').hidden = true; $('#back').hidden = view !== 'recipe';
+  if (view === 'signin') drawSeat(); $('#me').hidden = view === 'signin'; $('#back').hidden = view !== 'recipe';
   if (view === 'tray') drawHome();
   if (view === 'pantry') { drawPantry(); swing(true); }
   drawDock(); tick(); scrollTo(0, home ? depth[to] || 0 : 0);
