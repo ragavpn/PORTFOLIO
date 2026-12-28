@@ -11,6 +11,7 @@ import { Footer } from "./components/Footer";
 import { Navbar } from "./components/Navbar";
 import { CustomCursor } from "./components/CustomCursor";
 import { LoadingScreen } from "./components/LoadingScreen";
+import { CookbookPromo } from "./components/CookbookPromo";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Outlet, useLocation } from "react-router";
@@ -178,6 +179,7 @@ export default function Root() {
       <Art />
 
       <Footer />
+      <CookbookPromo />
       <Outlet />
     </div>
   );
