@@ -1334,7 +1334,7 @@ function drawSeat() {
   if (LIVE) {
     const mine = `<div class="wrap seathome"><header class="top"><h1 class="rough">Your kitchen</h1></header><div class="blocks solo"><section><h2>Signed in</h2><p>You're signed in as ${esc(BB.email)}. The edit buttons are on everywhere, and what you change shows for everyone.</p><button type="button" class="line" data-out>Sign out</button></section></div></div>`;
     const ask = `<h1>Pull up<br>a stool</h1><p>This is my kitchen. Have a look around, every recipe is open.</p><hr class="dash">
-      <button type="button" class="way" data-g>${GOOG}Continue with Google</button><div class="or">or</div><button type="button" class="lime" data-joinwait style="width:100%">Create an account</button>`;
+      <button type="button" class="way" data-g>${GOOG}Continue with Google</button><div class="or">or</div><button type="button" class="lime" data-joinwait style="width:100%">Create an account</button><p class="seatnote">Google shares your name, email and picture, used only to check if you are the cook. <a href="privacy.html">Privacy policy</a></p>`;
     $('#signin').innerHTML = BB.owner ? mine : `<div class="seat"><div class="seatpic" aria-hidden="true">${mise(show, D)}</div><div class="slip ticket">${LOGO}${ask}</div></div>`;
     return;
   }
