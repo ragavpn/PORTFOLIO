@@ -779,6 +779,21 @@ document.addEventListener('visibilitychange', () => { stayAwake(); tick(); });
 /* drawing the pill and the card */
 const tface = (t, big) => { const [a, b] = timerNames(t); return `<span class="tpic"><img ${from(timerPic(t))} alt=""></span><span class="ttx"><b>${esc(a)}</b><small>${esc(b)}</small></span>`; };
 const TI = d => `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><path d="${d}"/></svg>`;
+const timeText = t => !t.up ? mmss(leftOf(t)) : Date.now() - t.end < 6e4 ? 'Time\u2019s up' : `${Math.floor((Date.now() - t.end) / 6e4)} min over`;
+const timerPart = t => t.up ? 1 : clamp(0, leftOf(t) / (t.full || leftOf(t) || 1), 1);
+function cardFace(k) {
+  const t = timers[k], n = Object.keys(timers).length;
+  return `<div class="thead">${t.r && recipe(t.r) ? `<button type="button" class="tgo" data-tm="go" aria-label="Go to ${esc(timerNames(t).join(', '))}">${tface(t)}</button>` : `<div class="tgo">${tface(t)}</div>`}<button type="button" class="tx" data-tm="shut" aria-label="Close the timers">${TI('M5 15l7-7 7 7')}</button></div>
+  <div class="tbig">${n > 1 ? `<button type="button" data-tm="prev" aria-label="Previous timer">${TI('M15 5l-7 7 7 7')}</button>` : '<i></i>'}<output class="tt" role="timer"></output>${n > 1 ? `<button type="button" data-tm="next" aria-label="Next timer">${TI('M9 5l7 7-7 7')}</button>` : '<i></i>'}</div>
+  <div class="tbtns">${t.up ? '<button type="button" class="main" data-tm="stop">Stop</button><button type="button" data-tm="more">+1 min</button>' : `<button type="button" class="main" data-tm="pause">${t.end ? 'Pause' : 'Carry on'}</button><button type="button" data-tm="edit">Edit</button><button type="button" data-tm="stop">Stop</button>`}</div>
+  ${t.up ? '' : '<button type="button" class="tnew" data-tm="new">+ New timer</button>'}`;
+}
+/* the dots under the card: faint and round, and the one in focus is solid and long. They follow the finger during a swipe */
+function drawDots(by = 0, q = 0) {
+  const ks = Object.keys(timers), box = $('#tdots'), at = ks.indexOf(nb.front), to = (at + by + ks.length) % ks.length;
+  while (box.children.length > ks.length) box.lastChild.remove(); while (box.children.length < ks.length) box.append(document.createElement('i'));
+  ks.forEach((k, i) => { box.children[i].style.setProperty('--f', i === at ? 1 - q : i === to ? q : 0); box.children[i].classList.toggle('up', !!timers[k].up); }); box.hidden = ks.length < 2;
+}
 function drawTimers() {
   const ks = Object.keys(timers), n = ks.length; document.body.classList.toggle('timing', !!n);
   if (!timers[nb.front]) nb.front = nextTimer(); const t = timers[nb.front], fresh = tm.hidden && n;
@@ -786,11 +801,7 @@ function drawTimers() {
   tm.classList.toggle('up', !!t.up); tm.dataset.n = Math.min(3, n); $('#tnum').textContent = n; $('#tnum').hidden = n < 2;
   tpill.innerHTML = tface(t) + '<span class="tt"></span>';
   const had = tcard.contains(document.activeElement) && document.activeElement.dataset;
-  tcard.innerHTML = `<div class="thead">${t.r && recipe(t.r) ? `<button type="button" class="tgo" data-tm="go" aria-label="Go to ${esc(timerNames(t).join(', '))}">${tface(t)}</button>` : `<div class="tgo">${tface(t)}</div>`}<button type="button" class="tx" data-tm="shut" aria-label="Close the timers">${TI('M5 15l7-7 7 7')}</button></div>
-  <div class="tbig">${n > 1 ? `<button type="button" data-tm="prev" aria-label="Previous timer">${TI('M15 5l-7 7 7 7')}</button>` : '<i></i>'}<output class="tt" role="timer"></output>${n > 1 ? `<button type="button" data-tm="next" aria-label="Next timer">${TI('M9 5l7 7-7 7')}</button>` : '<i></i>'}</div>
-  ${n > 1 ? `<div class="tdots" aria-hidden="true">${ks.map(k => `<i class="${k === nb.front ? 'on' : ''} ${timers[k].up ? 'up' : ''}"></i>`).join('')}</div>` : ''}
-  <div class="tbtns">${t.up ? '<button type="button" class="main" data-tm="stop">Stop</button><button type="button" data-tm="more">+1 min</button>' : `<button type="button" class="main" data-tm="pause">${t.end ? 'Pause' : 'Carry on'}</button><button type="button" data-tm="edit">Edit</button><button type="button" data-tm="stop">Stop</button>`}</div>
-  ${t.up ? '' : '<button type="button" class="tnew" data-tm="new">+ New timer</button>'}`;
+  tcard.innerHTML = cardFace(nb.front); drawDots();
   if (had?.tm) (tcard.querySelector(`[data-tm=${had.tm}]`) || tcard.querySelector('.main')).focus({ preventScroll: true });
   if (fresh) { nb.at = calm ? pillTo() : { l: -14, r: 14, t: 9, b: 37, x: 0, y: 23 }; nb.v = { l: 0, r: 0, t: 0, b: 0, x: 0, y: 0 }; tm.classList.add('young'); const w = Math.max(0, (nb.wait || 0) - Date.now()); tm.style.visibility = w ? 'hidden' : ''; setTimeout(() => { tm.style.visibility = ''; tm.classList.remove('young'); pourTimers(nb.open); }, w); placeTimers(); shapeDraw(); }
   else pourTimers(nb.open);
@@ -809,6 +820,7 @@ function shapeDraw() {
   const p = nb.at, box = (el, l, r, t, b, rad) => { const s = el.style; s.transform = `translate(${l}px,${t}px)`; s.width = Math.max(8, r - l) + 'px'; s.height = Math.max(8, b - t) + 'px'; s.borderRadius = rad + 'px'; };
   box(tm.querySelector('.blob'), p.l + 220, p.r + 220, p.t + 40, p.b + 40, Math.min((p.b - p.t) / 2, 26));
   tm.querySelector('.drop').style.transform = `translate(${p.x + 208}px,${p.y + 28}px)`;
+  $('#tdots').style.top = p.b + 9 + 'px';
   box(tm.querySelector('.tb1'), p.l + 11, p.r - 11, p.b - 40, p.b + 7, 23); box(tm.querySelector('.tb2'), p.l + 23, p.r - 23, p.b - 40, p.b + 14, 23);
 }
 function shapeStep(now) {
@@ -823,9 +835,19 @@ function pourTimers(open) {
   nb.open = open; if (!nb.at) return; tm.classList.toggle('open', open); tpill.inert = open; tcard.inert = !open; tpill.setAttribute('aria-expanded', open);
   if (calm) { nb.at = pillTo(); shapeDraw(); } else if (!nb.raf) { nb.last = performance.now(); nb.raf = requestAnimationFrame(shapeStep); }
 }
-function turnTimers(by) {                                // the next one along, sliding in from the side it was pulled from
-  const ks = Object.keys(timers); if (ks.length < 2) return; nb.front = ks[(ks.indexOf(nb.front) + by + ks.length) % ks.length]; tick();
-  if (!calm) for (const e of nb.open ? tcard.querySelectorAll('.tgo,.tbig output') : [tpill]) e.animate([{ translate: by * 46 + 'px 0', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.9,.3,1)' });
+const cardGap = () => (nb.open ? tcard : tpill).offsetWidth + 14;
+function cardGhost(html, cls, t) { const d = document.createElement('div'); d.className = 'tside ' + cls + (t.up ? ' up' : ''); d.inert = true; d.innerHTML = html; d.style.setProperty('--p', timerPart(t)); d.querySelector('.tt').textContent = timeText(t); tm.append(d); return d; }
+function sideCard(by) {                                  // while the card is pulled aside, the next one comes in right behind it
+  if (nb.side?.by === by) return nb.side.el; nb.side?.el.remove(); nb.side = null; if (!by) return null;
+  const ks = Object.keys(timers), k = ks[(ks.indexOf(nb.front) + by + ks.length) % ks.length]; nb.side = { by, el: cardGhost(cardFace(k), '', timers[k]) }; return nb.side.el;
+}
+function turnTimers(by, from = 0) {                      // the whole card goes, and the next one takes its place
+  const ks = Object.keys(timers); if (ks.length < 2) return; sideCard(0);
+  const old = timers[nb.front], open = nb.open, w = cardGap(), was = calm ? null : cardGhost((open ? tcard : tpill).innerHTML, open ? '' : 'pill', old), seen = Math.min(1, .35 + Math.abs(from) / w);
+  nb.front = ks[(ks.indexOf(nb.front) + by + ks.length) % ks.length]; tick(); if (!was) return;
+  const o = { duration: 320, easing: 'cubic-bezier(.2,.85,.3,1)' }, live = [tm.querySelector('.tgoo'), open ? tcard : tpill];
+  was.animate([{ translate: from + 'px 0', opacity: 1 }, { translate: -by * w + 'px 0', opacity: 0 }], { ...o, fill: 'forwards' }).onfinish = () => was.remove();
+  for (const e of live) e.animate(open ? [{ translate: from + by * w + 'px 0', opacity: seen }, { translate: '0 0', opacity: 1 }] : [{ translate: '0 8px', scale: .93, opacity: .2 }, { translate: '0 0', scale: 1, opacity: 1 }], o);
 }
 function showTimer(k) { nb.front = k; tick(); pourTimers(true); }
 function tick() {
@@ -837,10 +859,10 @@ function tick() {
   if (nb.seen !== seen) { nb.seen = seen; drawTimers(); }
   if (rang) { closeEdit(); pourTimers(true); }
   const f = timers[nb.front];
-  if (f) { const l = leftOf(f), s = f.up ? (Date.now() - f.end < 6e4 ? 'Time\u2019s up' : `${Math.floor((Date.now() - f.end) / 6e4)} min over`) : mmss(l); tm.querySelectorAll('.tt').forEach(e => { if (e.textContent !== s) e.textContent = s; }); tm.style.setProperty('--p', f.up ? 1 : clamp(0, l / (f.full || l || 1), 1)); tm.classList.toggle('paused', !f.end); }
+  if (f) { const s = timeText(f); [tpill, tcard].map(e => e.querySelector('.tt')).forEach(e => { if (e.textContent !== s) e.textContent = s; }); tm.style.setProperty('--p', timerPart(f)); tm.classList.toggle('paused', !f.end); }
   if (view !== 'recipe' || !$('#stepbox')) return;
   const s = recipe(cur)?.steps[step], t = timers[tkey()]; if (!s) return; const go = $('[data-t=go]'), set = $('[data-t=edit]');
-  if (set) set.textContent = t ? 'Edit' : s.min ? 'Set time' : 'Set a timer';
+  if (set) { set.hidden = !!t; set.textContent = s.min ? 'Set time' : 'Set a timer'; }   // once it runs, the pill at the top is where it is changed
   if (go) go.textContent = !t ? `Start ${mmss(s.min * 60)}` : t.up ? 'Time\u2019s up' : t.end ? `${mmss(leftOf(t))} left` : `Paused ${mmss(leftOf(t))}`; if (go) go.hidden = !s.min && !t;
   if (!$('#left')) return;
   const left = t ? leftOf(t) : s.min * 60, a = Math.min(left / 60, 59.99) * 6, p = a * Math.PI / 180;
@@ -862,12 +884,16 @@ tm.addEventListener('pointermove', e => {
     g.mode = Math.abs(dx) > Math.abs(dy) && Object.keys(timers).length > 1 ? 'swipe' : 'carry'; if (g.mode === 'carry') tm.classList.add('held'); try { tm.setPointerCapture(g.id); } catch {}
   }
   g.moved ||= Math.hypot(dx, dy) > 4; g.dx = dx;
-  if (g.mode === 'swipe') tm.style.setProperty('--sx', clamp(-70, dx * .7, 70) + 'px'); else if (g.moved) { nb.x = clamp(20, g.ox + dx, innerWidth - 20); nb.y = clamp(0, g.oy + dy, innerHeight - 146); placeTimers(); }
+  if (g.mode === 'swipe') {
+    const w = cardGap(), by = dx < 0 ? 1 : -1, q = Math.min(1, Math.abs(dx) / w); tm.classList.add('pulled'); tm.style.setProperty('--sx', dx + 'px');
+    if (nb.open) { const s = sideCard(by); s.style.setProperty('--off', by * w + 'px'); s.style.opacity = Math.min(1, .35 + q); drawDots(by, q); }
+  } else if (g.moved) { nb.x = clamp(20, g.ox + dx, innerWidth - 20); nb.y = clamp(0, g.oy + dy, innerHeight - 146); placeTimers(); }
 });
 const ungrip = e => {
-  const g = grip; if (!g || e.pointerId !== g.id) return; grip = null; clearTimeout(g.hold); tm.classList.remove('held'); tm.style.removeProperty('--sx');
+  const g = grip; if (!g || e.pointerId !== g.id) return; grip = null; clearTimeout(g.hold); tm.classList.remove('held', 'pulled'); tm.style.removeProperty('--sx');
   if (g.moved) slidAt = performance.now();
-  if (g.mode === 'swipe' && e.type === 'pointerup' && Math.abs(g.dx) > 36) turnTimers(g.dx < 0 ? 1 : -1);
+  if (g.mode === 'swipe' && e.type === 'pointerup' && Math.abs(g.dx) > 36) turnTimers(g.dx < 0 ? 1 : -1, g.dx);
+  else if (g.mode === 'swipe') { sideCard(0); drawDots(); if (!calm) for (const e of [tm.querySelector('.tgoo'), nb.open ? tcard : tpill]) e.animate([{ translate: g.dx + 'px 0' }, { translate: '0 0' }], { duration: 260, easing: 'cubic-bezier(.3,1.4,.5,1)' }); }
   if (g.mode === 'carry' && nb.x !== null && Math.hypot(nb.x - innerWidth / 2, nb.y) < 56) { nb.x = null; nb.y = 0; placeTimers(); }   // close to home, so it goes home
 };
 tm.addEventListener('pointerup', ungrip); tm.addEventListener('pointercancel', ungrip);
@@ -937,7 +963,7 @@ $('#recipe').addEventListener('click', e => {
   else if ('delrecipe' in d) { if (d.sure) { if (r.merged) split(cur); put('r-' + cur, null); toast(r.name + ' is deleted'); location.hash = 'recipes'; } else { d.sure = 1; t.textContent = 'Really delete it? Tap again'; } }
   else if (d.t) {
     const s = r.steps[step], k = tkey(), it = { h: s.h, r: cur, s: step };
-    if (d.t === 'edit') { if (timers[k]) editTimer(k); else editTimer(null, { ...it, k, secs: (s.min || 5) * 60 }); }
+    if (d.t === 'edit') { editTimer(null, { ...it, k, secs: (s.min || 5) * 60 }); }
     else if (timers[k]) showTimer(k); else startTimer(k, it, s.min * 60, t);
   }
 });
