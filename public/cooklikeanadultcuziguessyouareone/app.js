@@ -669,7 +669,7 @@ function drawRecipe() {
     <div class="dishpic" style="--m:${D}px">${ph ? `<img src="${esc(ph)}" alt="${esc(r.name)}" class="${r.asset ? 'own' : ''}">` : mise(r, D)}</div></section>
   <div class="beltwrap"><section class="ingbelt" aria-label="Ingredients"></section>${fixable(r).length ? '<button type="button" class="diybtn" data-diyall>Missing ingredients? DIY some instead</button>' : ''}</div>
   <section class="method"><div id="stepbox"></div>
-  <div class="simi" id="simi"><button type="button" class="lime snapb" data-towall>${CAM} Tried this - take a picture for the collage wall</button><h2>Find similar dishes</h2><div class="cards">${similar(r).map(card).join('')}</div>${r.merged ? `<button type="button" class="lnk" data-split style="margin:24px 24px 0 0">Split the merged recipes again</button>` : ''}${r.own ? `<button type="button" class="lnk" data-delrecipe style="margin-top:24px">Delete this recipe</button>` : ''}</div></section>`;
+  <div class="simi" id="simi"><button type="button" class="lime snapb" data-towall>${CAM} Add it to wall</button><h2>Find similar dishes</h2><div class="cards">${similar(r).map(card).join('')}</div>${r.merged ? `<button type="button" class="lnk" data-split style="margin:24px 24px 0 0">Split the merged recipes again</button>` : ''}${r.own ? `<div class="delrow"><button type="button" class="redb" data-delrecipe>Delete recipe</button></div>` : ''}</div></section>`;
   drawIng(r); drawStep(); beltSeen.disconnect(); beltSeen.observe($('.beltwrap'));
 }
 function drawIng(r) { const use = r.steps[step].use || []; $('.ingbelt').innerHTML = r.ing.map(([i, q, n]) => { const f = info(i, n), g = got(i); return `<div class="${g ? '' : 'lack'} ${use.includes(i) ? 'now' : ''}">${g ? pic(f) : pic(f).replace(/<\/span>$/, '<i class="pill just gone">Missing</i></span>')}<span class="strip">${esc(n || f.n)}</span><small>${amount(q)}</small></div>`; }).join(''); }
@@ -710,7 +710,7 @@ const ARR = d => `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24
 function drawStep() {
   const r = recipe(cur), s = r.steps[step], end = step === r.steps.length - 1, alts = (r.alts || []).filter(a => a.step === step);
   $('#stepbox').innerHTML = `<div class="pips" role="group" aria-label="Steps">${r.steps.map((x, i) => `<button type="button" data-step="${i}" class="${i <= step ? 'on' : ''}" ${i === step ? 'aria-current="step"' : ''} aria-label="Step ${i + 1}, ${esc(x.h)}"></button>`).join('')}</div>
-  <div class="stepgrid"><div class="numcol"><p class="num rough" aria-hidden="true">${step + 1}</p>${stillOf(r, step) ? '<button type="button" class="line look" data-look>How it should look</button>' : ''}</div><div class="steptxt"><span class="mo">Step ${step + 1} of ${r.steps.length}</span><h2>${esc(s.h)}</h2><p>${amount(s.t)}</p><div class="btns"><button type="button" class="lime pop" data-t="go" style="min-width:190px"${s.min ? '' : ' hidden'}></button><button type="button" class="line" data-t="edit"></button></div><div class="btns stepnav">${step ? `<button type="button" class="line" data-step="${step - 1}">${ARR('M19 12H6M11 6l-6 6 6 6')} Back</button>` : ''}${end ? `<button type="button" class="${s.min ? 'line' : 'lime'} pop" data-done>${marks(cur).tried ? 'Cooked again' : 'I cooked it'}</button>` : `<button type="button" class="${s.min ? 'line' : 'lime'} pop" data-step="${step + 1}">Next step ${ARR('M5 12h13M13 6l6 6-6 6')}</button>`}</div></div>
+  <div class="stepgrid"><div class="numcol"><p class="num rough" aria-hidden="true">${step + 1}</p>${stillOf(r, step) ? '<button type="button" class="look" data-look aria-label="Preview how this step should look">Preview</button>' : ''}</div><div class="steptxt"><span class="mo">Step ${step + 1} of ${r.steps.length}</span><h2>${esc(s.h)}</h2><p>${amount(s.t)}</p><div class="btns"><button type="button" class="lime pop" data-t="go" style="min-width:190px"${s.min ? '' : ' hidden'}></button><button type="button" class="line" data-t="edit"></button></div><div class="btns stepnav">${step ? `<button type="button" class="line" data-step="${step - 1}">${ARR('M19 12H6M11 6l-6 6 6 6')} Back</button>` : ''}${end ? `<button type="button" class="${s.min ? 'line' : 'lime'} pop" data-done>${marks(cur).tried ? 'Cooked again' : 'I cooked it'}</button>` : `<button type="button" class="${s.min ? 'line' : 'lime'} pop" data-step="${step + 1}">Next step ${ARR('M5 12h13M13 6l6 6-6 6')}</button>`}</div></div>
   <div class="side">${s.min ? dial() : `<div class="useb">${(s.use || []).slice(0, 4).map(i => pic(info(i, r.ing.find(x => x[0] === i)?.[2]))).join('')}</div>`}</div></div>
   ${alts.map(a => `<div class="alt vary">${cover(codeOf(r.src?.[a.src]?.[2])) ? `<span class="pola" style="--r:-3deg"><img ${from(cover(codeOf(r.src[a.src][2])))} alt=""></span>` : ''}<div><span class="vtag">${r.src?.[a.src] ? `${esc(r.src[a.src][0])} does it this way` : 'Another way'}</span><h3>${esc(a.h)}</h3><p>${amount(a.t)}</p>${r.src?.[a.src]?.[2] ? `<p>${reel(r.src[a.src], 'Watch that reel', 'lnk')}</p>` : ''}</div></div>`).join('')}`;
   tick();
@@ -960,7 +960,7 @@ $('#recipe').addEventListener('click', e => {
   else if ('split' in d) { split(cur); toast('They are separate recipes again'); drawRecipe(); }
   else if (d.step) { step = +d.step; drawStep(); drawIng(r); }
   else if ('done' in d) { const n = cook(cur, 1); drawRecipe(); toast(n === 1 ? 'Stamped: tried it. Well done.' : `Cooked ${n} times now`); }
-  else if ('delrecipe' in d) { if (d.sure) { if (r.merged) split(cur); put('r-' + cur, null); toast(r.name + ' is deleted'); location.hash = 'recipes'; } else { d.sure = 1; t.textContent = 'Really delete it? Tap again'; } }
+  else if ('delrecipe' in d) popUp(`<h2>Delete this recipe?</h2><p>${esc(r.name)} goes for good.</p><div class="btns"><button type="button" class="redb" data-delyes="${esc(cur)}">Yes, I confirm</button><button type="button" class="line" data-shut>No</button></div>`, 'sure');
   else if (d.t) {
     const s = r.steps[step], k = tkey(), it = { h: s.h, r: cur, s: step };
     if (d.t === 'edit') { editTimer(null, { ...it, k, secs: (s.min || 5) * 60 }); }
@@ -1376,7 +1376,11 @@ $('#signin').addEventListener('submit', e => { e.preventDefault(); const f = e.t
 /* ================= a window in the middle of the page ================= */
 function popUp(html, cls = '') { dlg.className = cls; dlg.innerHTML = `<button type="button" class="x" data-shut aria-label="Close">&#215;</button>` + html; if (!dlg.open) dlg.showModal(); }
 const popDown = () => { if (dlg.open) dlg.close(); };
-dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-shut]')) popDown(); });
+dlg.addEventListener('click', e => {
+  if (e.target === dlg || e.target.closest('[data-shut]')) return popDown();
+  const id = e.target.closest('[data-delyes]')?.dataset.delyes, r = id && recipe(id); if (!r) return;
+  popDown(); if (r.merged) split(id); put('r-' + id, null); toast(r.name + ' is deleted'); location.hash = 'recipes';
+});
 
 /* ================= cuisines: one quiet button, one sheet ================= */
 const REGION = Object.entries({ 'India and nearby': 'Indian,North Indian,South Indian,Hyderabadi,Punjabi,Bengali,Kerala,Mangalorean,Tamil,Andhra,Rajasthani,Maharashtrian,Gujarati,Goan,Kashmiri,Mughlai,Indo-Chinese,Pakistani,Nepali,Bhutanese,Sri Lankan,Afghan', 'East Asia': 'Chinese,Japanese,Korean,Taiwanese', 'Southeast Asia': 'Thai,Vietnamese,Malaysian,Indonesian,Singaporean,Filipino,Burmese', 'Middle East and Africa': 'Middle Eastern,Lebanese,Turkish,Emirati,Persian,Moroccan,Egyptian,Palestinian,Israeli,West African,Ethiopian', 'Europe': 'Italian,French,Greek,British,Spanish,Portuguese,Russian,German,Mediterranean', 'Americas': 'American,Mexican,Brazilian,Peruvian,Caribbean' }).map(([k, v]) => [k, v.split(',')]);
