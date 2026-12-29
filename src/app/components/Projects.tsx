@@ -20,7 +20,7 @@ gsap.registerPlugin(ScrollTrigger);
  */
 export function Projects() {
   const navigate = useNavigate();
-  /** Touch/compact screens have no hover, so the cursor-following preview is disabled there. */
+  /** Phones get the compact layout; any touch screen (phones and tablets) has no hover, so the cursor-following preview becomes a scroll-following one. */
   const { compact, touch } = useLayoutMode();
   const noHover = compact || touch;
 
@@ -252,7 +252,7 @@ export function Projects() {
   return (
     <section id="projects-section"
       ref={containerRef}
-      className={`relative w-full bg-[#090909] px-5 sm:px-12 md:px-24 flex justify-center overflow-hidden min-h-screen ${noHover ? "pt-14 pb-24" : "py-32"}`}
+      className={`relative w-full bg-[#090909] px-5 sm:px-12 md:px-24 flex justify-center overflow-hidden min-h-screen ${compact ? "pt-14 pb-24" : "py-32"}`}
       style={{ willChange: "transform" }} // Add hardware accelerate layout safety
       onMouseMove={handleMouseMove}
       onMouseLeave={() => { if (!noHover) setHoveredIndex(null); }}
@@ -306,9 +306,9 @@ export function Projects() {
 
       <div className="w-full max-w-[1694px] mx-auto flex flex-col relative z-10 transition-all duration-700 ease-in-out">
         {/* Header */}
-        <div className={`flex text-white pb-0 ${noHover ? "flex-col items-center gap-6 sm:gap-7" : "justify-between flex-col md:flex-row items-start md:items-center gap-8 md:gap-0"}`}>
+        <div className={`flex text-white pb-0 ${compact ? "flex-col items-center gap-6 sm:gap-7" : "justify-between flex-col md:flex-row items-start md:items-center gap-8 md:gap-0"}`}>
           {/* Compact: heading centred on its own line at section-heading size; pills + Explore All below */}
-          <div className={`font-['Inter_Display',sans-serif] font-medium opacity-70 leading-[0.87] ${noHover ? "text-[clamp(34px,9vw,64px)] tracking-[-0.06em] text-center" : "text-[clamp(20px,2vw,30px)] tracking-[-1.8px]"}`}>
+          <div className={`font-['Inter_Display',sans-serif] font-medium opacity-70 leading-[0.87] ${compact ? "text-[clamp(34px,9vw,64px)] tracking-[-0.06em] text-center" : "text-[clamp(20px,2vw,30px)] tracking-[-1.8px]"}`}>
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.div 
                  key={isExpanded ? "all" : "selected"}
@@ -323,14 +323,14 @@ export function Projects() {
             </AnimatePresence>
           </div>
 
-          <div className={`flex items-center ${noHover ? "gap-3 sm:gap-4" : "gap-6 md:gap-10"}`}>
+          <div className={`flex items-center ${compact ? "gap-3 sm:gap-4" : "gap-6 md:gap-10"}`}>
             {/* Filter Pills */}
-            <div className={`flex font-['Inter_Display',sans-serif] font-medium ${noHover ? "gap-1.5 sm:gap-2 text-[11px] sm:text-[14px]" : "gap-2 sm:gap-4 text-[16px] sm:text-[20px]"}`}>
+            <div className={`flex font-['Inter_Display',sans-serif] font-medium ${compact ? "gap-1.5 sm:gap-2 text-[11px] sm:text-[14px]" : "gap-2 sm:gap-4 text-[16px] sm:text-[20px]"}`}>
                <motion.button 
                  layout
                  transition={{ layout: { duration: 1, ease: [0.16, 1, 0.3, 1] } }}
                  onClick={() => handleFilterClick("software")} 
-                 className={`${noHover ? "px-[9px] py-[3px] rounded-[7px] text-[11px] sm:text-[13px] gap-1" : "px-[18px] py-[5px] rounded-[9px] gap-2"} border transition-colors duration-[1000ms] flex items-center group ${filterDomain === "software" ? "bg-white border-white text-black" : "bg-transparent border-white/20 text-white/50 hover:border-white/50 hover:text-white"}`}
+                 className={`${compact ? "px-[9px] py-[3px] rounded-[7px] text-[11px] sm:text-[13px] gap-1" : "px-[18px] py-[5px] rounded-[9px] gap-2"} border transition-colors duration-[1000ms] flex items-center group ${filterDomain === "software" ? "bg-white border-white text-black" : "bg-transparent border-white/20 text-white/50 hover:border-white/50 hover:text-white"}`}
                  title={filterDomain === "software" ? "Clear Software filter" : "Filter by Software"}
                >
                  <motion.span layout="position">Software</motion.span>
@@ -353,7 +353,7 @@ export function Projects() {
                  layout
                  transition={{ layout: { duration: 1, ease: [0.16, 1, 0.3, 1] } }}
                  onClick={() => handleFilterClick("design")} 
-                 className={`${noHover ? "px-[9px] py-[3px] rounded-[7px] text-[11px] sm:text-[13px] gap-1" : "px-[18px] py-[5px] rounded-[9px] gap-2"} border transition-colors duration-[1000ms] flex items-center group ${filterDomain === "design" ? "bg-white border-white text-black" : "bg-transparent border-white/20 text-white/50 hover:border-white/50 hover:text-white"}`}
+                 className={`${compact ? "px-[9px] py-[3px] rounded-[7px] text-[11px] sm:text-[13px] gap-1" : "px-[18px] py-[5px] rounded-[9px] gap-2"} border transition-colors duration-[1000ms] flex items-center group ${filterDomain === "design" ? "bg-white border-white text-black" : "bg-transparent border-white/20 text-white/50 hover:border-white/50 hover:text-white"}`}
                  title={filterDomain === "design" ? "Clear Design filter" : "Filter by Design"}
                >
                  <motion.span layout="position">Design</motion.span>
@@ -376,7 +376,7 @@ export function Projects() {
             {/* Explore Target */}
             <p 
               onClick={handleExploreAll} 
-              className={`font-['Inter_Display',sans-serif] font-medium opacity-70 underline decoration-solid leading-[0.87] cursor-pointer hover:opacity-100 transition-opacity whitespace-nowrap ${noHover ? "text-[clamp(13px,3.4vw,22px)] tracking-[-0.05em]" : "text-[clamp(20px,2vw,30px)] tracking-[-1.8px]"}`}
+              className={`font-['Inter_Display',sans-serif] font-medium opacity-70 underline decoration-solid leading-[0.87] cursor-pointer hover:opacity-100 transition-opacity whitespace-nowrap ${compact ? "text-[clamp(13px,3.4vw,22px)] tracking-[-0.05em]" : "text-[clamp(20px,2vw,30px)] tracking-[-1.8px]"}`}
             >
               {isExpanded ? "Collapse" : "Explore All"}
             </p>

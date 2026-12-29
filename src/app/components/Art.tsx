@@ -797,12 +797,30 @@ function ArtDesktop() {
       spawnImage(x, y);
     };
 
+    // ── Touch screens (tablets get this desktop canvas): the finger draws the trail ──
+    const handleTouchStart = (e: TouchEvent) => {
+      const t = e.touches[0];
+      if (!t) return;
+      const rect = container.getBoundingClientRect();
+      lastX = t.clientX - rect.left;
+      lastY = t.clientY - rect.top;
+      hasMoved = true;
+    };
+    const handleTouchMove = (e: TouchEvent) => {
+      const t = e.touches[0];
+      if (t) handleMouseMove({ clientX: t.clientX, clientY: t.clientY } as MouseEvent);
+    };
+
     const section = containerRef.current?.parentElement;
     if (section) {
       section.addEventListener("mousemove", handleMouseMove as EventListener);
+      section.addEventListener("touchstart", handleTouchStart, { passive: true });
+      section.addEventListener("touchmove", handleTouchMove, { passive: true });
       window.addEventListener("scroll", handleScroll, { passive: true });
       return () => {
         section.removeEventListener("mousemove", handleMouseMove as EventListener);
+        section.removeEventListener("touchstart", handleTouchStart);
+        section.removeEventListener("touchmove", handleTouchMove);
         window.removeEventListener("scroll", handleScroll);
         window.removeEventListener("mousemove", trackMouse);
       };

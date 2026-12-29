@@ -92,6 +92,13 @@ type ArchivesCanvasProps = {
 
 function ArchivesDesktop({ embedded = false, onOpenImage, onSwitchView }: ArchivesCanvasProps = {}) {
   /**
+   * Tablets get this full desktop canvas too. On any touch screen the canvas takes over
+   * finger input, so tap-to-open, pinch zoom and the scroll hand-off below apply there
+   * as well as in the embedded phone canvas.
+   */
+  const { touch } = useLayoutMode();
+  const touchCanvas = embedded || touch;
+  /**
    * Touch/compact canvas uses three levels tuned for small screens:
    *   ZOOM OUT = whole grid fits (desktop "FIT"), NORMAL = 30%, ZOOM IN = 60%.
    */
@@ -353,13 +360,13 @@ function ArchivesDesktop({ embedded = false, onOpenImage, onSwitchView }: Archiv
      * it pans freely and hands vertical swipes to the page once it hits the grid edge.
      */
     const horizontalOnly = false; // free x,y panning at every zoom level (scroll-past = edge hand-off + down arrow)
-    if (embedded && sectionRef.current) sectionRef.current.style.touchAction = "none";
+    if (touchCanvas && sectionRef.current) sectionRef.current.style.touchAction = "none";
     draggableInstance.current = Draggable.create(canvasWrapperRef.current, {
       type: horizontalOnly ? "x" : "x,y",
       allowNativeTouchScrolling: horizontalOnly,
       onClick: function(e: any) {
         // Touch: Draggable swallows the synthetic click, so open the tapped poster here
-        if (!embedded) return;
+        if (!touchCanvas) return;
         const hit = (e?.target as HTMLElement | null)?.closest?.('[id^="grid-container-"]') as HTMLElement | null;
         if (hit) enterZoomMode(parseInt(hit.id.replace("grid-container-", ""), 10));
       },
@@ -368,7 +375,7 @@ function ArchivesDesktop({ embedded = false, onOpenImage, onSwitchView }: Archiv
       zIndexBoost: false,
       inertia: false, // Disabling native hook since InertiaPlugin is not installed globally
       onDrag: function() {
-        if (!embedded) return;
+        if (!touchCanvas) return;
         /**
          * Touch scroll hand-off: the canvas captures every swipe, so once the grid hits
          * its top/bottom edge, keep pushing the PAGE instead — you can always scroll
@@ -741,7 +748,7 @@ function ArchivesDesktop({ embedded = false, onOpenImage, onSwitchView }: Archiv
 
 
   return (
-    <section ref={sectionRef} id={embedded ? undefined : "archives-section"} className={`relative w-full bg-[#090909] overflow-hidden flex items-center justify-center select-none ${embedded ? "h-full" : "h-screen"}`} style={embedded ? { touchAction: "none" } : undefined} onTouchStart={embedded ? onPinchStart : undefined} onTouchMove={embedded ? onPinchMove : undefined} onTouchEnd={embedded ? onPinchEnd : undefined}>
+    <section ref={sectionRef} id={embedded ? undefined : "archives-section"} className={`relative w-full bg-[#090909] overflow-hidden flex items-center justify-center select-none ${embedded ? "h-full" : "h-screen"}`} style={touchCanvas ? { touchAction: "none" } : undefined} onTouchStart={touchCanvas ? onPinchStart : undefined} onTouchMove={touchCanvas ? onPinchMove : undefined} onTouchEnd={touchCanvas ? onPinchEnd : undefined}>
       {embedded && (
         <>
           {/* Gentle bobbing arrow — jumps to the next section (Travel snapshots) */}

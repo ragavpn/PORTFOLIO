@@ -576,7 +576,7 @@ function HypothesisInterpolationBlocks() {
 
 // ─── Gallery Section ─────────────────────────────────────────────────────────
 function GallerySection({ slug, mobile }: { slug: string; mobile?: boolean }) {
-  /** Touch/compact: small cards, no hover effects, steady autoscroll, finger-draggable. */
+  /** Phones: small cards. Any touch screen (phones and tablets): no hover effects, steady autoscroll, finger-draggable. */
   const { compact: galleryCompact, touch: galleryTouch } = useLayoutMode();
   const noHover = galleryCompact || galleryTouch;
   const trackRef = useRef<HTMLDivElement>(null);
@@ -676,13 +676,13 @@ function GallerySection({ slug, mobile }: { slug: string; mobile?: boolean }) {
 
   return (
     <div
-      className={`w-full bg-[#090909] overflow-hidden relative ${noHover ? "py-8" : "py-16"}`}
+      className={`w-full bg-[#090909] overflow-hidden relative ${galleryCompact ? "py-8" : "py-16"}`}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
       <motion.div
         ref={trackRef}
-        className={`flex w-max ${noHover ? "gap-[14px]" : "gap-[31px]"}`}
+        className={`flex w-max ${galleryCompact ? "gap-[14px]" : "gap-[31px]"}`}
         data-cursor="DRAG"
         onPanStart={() => {
           isDraggingRef.current = true;
@@ -706,7 +706,7 @@ function GallerySection({ slug, mobile }: { slug: string; mobile?: boolean }) {
             data-gallery-idx={idx}
             className={[
               "shrink-0 relative rounded-[17px] overflow-hidden bg-white/5 border border-white/10 flex items-center justify-center group cursor-pointer",
-              noHover
+              galleryCompact
                 ? (mobile ? "w-[30vw] max-w-[150px] aspect-[393/852] !rounded-[10px]" : "w-[58vw] max-w-[320px] aspect-video !rounded-[10px]")
                 : mobile
                   ? "w-full max-w-[360px] aspect-[393/852]"
@@ -741,8 +741,8 @@ function GallerySection({ slug, mobile }: { slug: string; mobile?: boolean }) {
       </motion.div>
 
       {/* Edge fades */}
-      <div className={`pointer-events-none absolute left-0 top-0 h-full bg-gradient-to-r from-[#090909] to-transparent z-10 ${noHover ? "w-[40px]" : "w-[200px]"}`} />
-      <div className={`pointer-events-none absolute right-0 top-0 h-full bg-gradient-to-l from-[#090909] to-transparent z-10 ${noHover ? "w-[40px]" : "w-[200px]"}`} />
+      <div className={`pointer-events-none absolute left-0 top-0 h-full bg-gradient-to-r from-[#090909] to-transparent z-10 ${galleryCompact ? "w-[40px]" : "w-[200px]"}`} />
+      <div className={`pointer-events-none absolute right-0 top-0 h-full bg-gradient-to-l from-[#090909] to-transparent z-10 ${galleryCompact ? "w-[40px]" : "w-[200px]"}`} />
 
       {/* Hover tooltip */}
       {!noHover && tooltipVisible && hoveredIdx !== null && sequence[hoveredIdx].caption && (
