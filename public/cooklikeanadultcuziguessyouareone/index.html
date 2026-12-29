@@ -15,17 +15,86 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=DM+Mono:wght@400;500&family=Gasoek+One&family=Archivo:wght@400;500;600&family=Chicle&family=Courier+Prime:wght@400;700&family=Nanum+Pen+Script&family=Covered+By+Your+Grace&display=swap">
 <link rel="stylesheet" href="style.css">
-<link rel="preload" as="script" href="geo.js">
-<link rel="preload" as="script" href="world.js">
-<link rel="preload" as="script" href="globe.js">
 </head>
 <body>
+<div id="load" role="status" aria-label="Loading"><style>#load{position:fixed;inset:0;z-index:99;background:#1D1A18;transition:opacity .4s;animation:loadgone .4s 14s forwards}#load.up{opacity:0;pointer-events:none}#load.open{background:none;pointer-events:none}#load canvas{position:absolute;inset:0;width:100%;height:100%}#load .egg{inset:auto;left:50%;top:50%;width:240px;height:240px;margin:-120px}@media(min-width:821px){#load .egg{width:300px;height:300px;margin:-150px}}@keyframes loadgone{to{opacity:0;visibility:hidden}}</style><noscript><style>#load{display:none}</style></noscript><canvas></canvas><canvas class="egg"></canvas></div>
+<script>
+/* the loading animation: a yolk, dots that melt into an egg and a pan as the pictures arrive, then the yolk floods the screen as a grid of melting dots and opens onto the page. Plain 2D canvas, no WebGL */
+window.lid = (() => {
+  const box = document.getElementById('load'), [big, egg] = box.querySelectorAll('canvas'), bg = big.getContext('2d'), eg = egg.getContext('2d');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, me = { p: 0 }, T0 = performance.now();
+  const cl = v => v < 0 ? 0 : v > 1 ? 1 : v, ease = v => v * v * (3 - 2 * v), pop = v => { v = cl(v); return v === 1 ? 1 : 1 - Math.cos(v * 7.5) * Math.exp(-4.2 * v) * (1 - v); };
+  const S = 1.5, N = 240 * S, pic = eg.createImageData(egg.width = egg.height = N, N);
+  /* [angle, distance, size, when it pops in] in turns and px */
+  const WHITE = [[.06, 21, 15, .02], [.27, 20, 17, .1], [.46, 24, 14, .18], [.66, 20, 16, .26], [.85, 23, 15, .34]], PAN = [];
+  for (let i = 0; i < 9; i++) PAN.push([i / 9 + .03, 41, 21, .38 + ((i * 4) % 9) * .035]);
+  PAN.push([-.125, 74, 10, .7], [-.125, 91, 9.5, .77], [-.125, 109, 12.5, .84]);
+  const melt = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; };
+  const at = (list, q, sway) => list.map(([a, d, r, w]) => { const g = pop((q - w) / .16); return g <= 0 ? null : [120 + Math.cos(a * 6.2832 + sway) * d * (.55 + .45 * g), 120 + Math.sin(a * 6.2832 + sway) * d * (.55 + .45 * g), r * g]; }).filter(Boolean);
+  function drawEgg(q, yolk, fade) {
+    const sway = Math.sin((performance.now() - T0) / 420) * .05, w = at(WHITE, q, -sway), p = at(PAN, q, sway), d = pic.data, full = cl((q - .55) / .3), core = 64 * ease(full);
+    for (let y = 0, o = 0; y < N; y++) for (let x = 0; x < N; x++, o += 4) {
+      const X = x / S, Y = y / S, c = Math.sqrt((X - 120) ** 2 + (Y - 120) ** 2); let r = 29, g = 26, b = 24, a = 0;
+      const lay = (m, R, G, B) => { r += (R - r) * m; g += (G - g) * m; b += (B - b) * m; a = Math.max(a, m); };
+      if (fade > 0 && p.length && c < 128) { let m = core ? c - core : 99; for (const e of p) m = melt(m, Math.sqrt((X - e[0]) ** 2 + (Y - e[1]) ** 2) - e[2], 13); m = cl(.5 - m * S) * fade; if (m) lay(m, 197, 49, 27); }
+      if (fade > 0 && w.length && c < 52) { let m = 99; for (const e of w) m = melt(m, Math.sqrt((X - e[0]) ** 2 + (Y - e[1]) ** 2) - e[2], 13); m = cl(.5 - m * S) * fade; if (m) lay(m, 246, 240, 227); }
+      if (c < 30) { const m = cl(.5 - (c - yolk) * S); if (m) lay(m, 239, 178, 43); }
+      d[o] = r; d[o + 1] = g; d[o + 2] = b; d[o + 3] = a * 255;
+    }
+    eg.putImageData(pic, 0, 0);
+  }
+  /* the flood: one cheap repeating field, cut higher or lower by how far the wave has come */
+  let W, H, K, img, px, cx, cy, sx, sy, dx, dy, far, pal, finer = 1;
+  function size() {
+    const w = box.clientWidth || innerWidth, h = box.clientHeight || innerHeight, s = Math.min(devicePixelRatio || 1, Math.sqrt(480000 / (w * h))) * finer;
+    W = big.width = Math.max(1, Math.round(w * s)); H = big.height = Math.max(1, Math.round(h * s)); img = bg.createImageData(W, H); px = new Uint32Array(img.data.buffer);
+    K = 6.28319 / Math.max(92, Math.min(156, Math.min(w, h) * .19)) / s; far = Math.hypot(W, H) / 2;
+    const row = (n, f) => Float32Array.from({ length: n }, (_, i) => f(i + .5 - n / 2));
+    cx = row(W, v => Math.cos(v * K)); cy = row(H, v => Math.cos(v * K)); sx = row(W, v => .2 * Math.sin(v * K)); sy = row(H, v => -Math.sin(v * K)); dx = row(W, v => v * v); dy = row(H, v => v * v);
+    const stops = [[0, 197, 49, 27], [.1, 226, 92, 130], [.2, 62, 104, 232], [.31, 200, 219, 82], [.42, 239, 178, 43], [9, 239, 178, 43]], soft = K * .9;
+    pal = Uint32Array.from({ length: 640 }, (_, i) => { const m = i / 256; let j = 0; while (stops[j + 1][0] <= m) j++; const A = stops[j], B = stops[j + 1], t = (m - A[0]) / (B[0] - A[0]), c = n => Math.round(A[n] + (B[n] - A[n]) * t); return i ? (Math.round(cl(m / soft) * 255) << 24 | c(3) << 16 | c(2) << 8 | c(1)) >>> 0 : 0; });
+  }
+  function wave(t, opening) {
+    const t0 = performance.now(), wide = far * .6, r = ease(t) * .5 + t * .5, reach = r * (far + wide);
+    for (let y = 0, o = 0; y < H; y++) { const a = cy[y], b = sy[y], c = dy[y];
+      for (let x = 0; x < W; x++, o++) {
+        let s = (reach - Math.sqrt(dx[x] + c)) / wide; s = s < 0 ? 0 : s > 1 ? 1 : s;
+        const m = cx[x] * a + sx[x] * b + (opening ? 1.5 - 2.52 * s : 2.52 * s - 1.02);
+        px[o] = m <= 0 ? 0 : pal[m > 2.49 ? 639 : m * 256 | 0];
+      } }
+    bg.putImageData(img, 0, 0);
+    if (performance.now() - t0 > 15 && finer > .5) { finer *= .75; size(); }
+  }
+  const run = (ms, f) => new Promise(done => { const s = performance.now(); (function go(now) { const t = cl((now - s) / ms); f(t); t < 1 ? requestAnimationFrame(go) : done(); })(s); });
+  /* the egg follows the real progress, but never quicker than this */
+  let q = 0, last = T0, ready, whole = new Promise(r => { ready = r; });
+  (function step(now) {
+    const dt = Math.min(60, now - last), t = now - T0; last = now;
+    if (calm) { q = 1; drawEgg(1, 13, 1); if (me.p >= 1) ready(); else setTimeout(() => step(performance.now()), 120); return; }
+    if (t > 380) q = Math.min(q + dt / 1500, .06 + me.p * .94);
+    drawEgg(q, 13 * pop(t / 420) + Math.sin(t / 190) * 1.1, 1);
+    q >= 1 ? ready() : requestAnimationFrame(step);
+  })(T0);
+  me.flood = async () => {
+    me.p = 1; await whole; if (calm) return; size();
+    await run(260, t => drawEgg(1, 13 - t * 2, 1 - ease(t)));
+    await run(950, t => { wave(t); if (t > .35) egg.hidden = true; });
+    box.style.background = '#EFB22B';
+  };
+  me.open = async () => {
+    if (calm) { box.classList.add('up'); setTimeout(() => box.remove(), 450); return; }
+    wave(0, true); box.style.background = ''; box.classList.add('open');
+    await run(900, t => wave(t, true)); box.remove();
+  };
+  return me;
+})();
+</script>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute"><filter id="rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".028" numOctaves="3" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="9" result="s"/><feTurbulence type="fractalNoise" baseFrequency=".007 .24" numOctaves="3" seed="9" result="m"/><feColorMatrix in="m" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -11 8.7" result="k"/><feComposite in="s" in2="k" operator="in"/></filter></svg>
 
 <main id="tray" class="view" hidden aria-label="Your tray">
   <div id="stage" class="stage">
     <div class="shk">
-      <img class="wall" src="img/wall1.jpg" alt="">
+      <picture><source media="(max-width:820px)" srcset="img/wall1-m.webp"><img class="wall" src="img/wall1.webp" alt=""></picture>
       <div class="ringbox"><img id="ring" src="img/ring1.webp" alt=""></div>
       <div id="belt" role="group" aria-label="What you have"></div>
       <h1 class="sr">cooklikeanadultcuziguessyouareone: fill your tray</h1>
@@ -40,7 +109,7 @@
 
 <main id="pantry" class="view" hidden aria-label="Pantry">
   <h1 class="sr">Pantry</h1>
-  <img class="wall" src="img/wall1.jpg" alt="">
+  <picture><source media="(max-width:820px)" srcset="img/wall1-m.webp"><img class="wall" src="img/wall1.webp" alt=""></picture>
   <div id="cupscroll" tabindex="-1"><div id="cup"></div></div>
   <div id="pantryui"></div>
 </main>

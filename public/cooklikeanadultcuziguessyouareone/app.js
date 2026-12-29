@@ -137,6 +137,14 @@ function wanted() {
 const cell = (path, n, w, h) => `${path}${Math.floor(n / w / h) + 1}.webp#${n % w},${Math.floor(n % (w * h) / w)},${w},${h}`;
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 const from = u => { const [f, p] = String(u).split('#'); if (!p) return `src="${esc(u)}"`; const [x, y, w, h] = p.split(','); return `src="${BLANK}" style="background:url(${f}) ${x / (w - 1) * 100}% ${y / (h - 1) * 100}%/${w * 100}% ${h * 100}%"`; };
+/* pictures fetched and unpacked ahead of time, each file once, so nothing pops in half drawn */
+const warmed = new Map();
+function warm(u) {
+  const f = String(u || '').split('#')[0]; if (!f || f.startsWith('data:')) return Promise.resolve();
+  if (!warmed.has(f)) { const i = new Image(); i.src = f; const p = i.decode().catch(() => {}); p.pic = i; warmed.set(f, p); }
+  return warmed.get(f);
+}
+const soon = (list, ms) => Promise.race([Promise.all(list.map(warm)), new Promise(r => setTimeout(r, ms))]);
 const xs = new Map(DRAWN.x.map((x, i) => [x, cell('img/x/s', i, 6, 6)])), drawn = new Set(DRAWN.d);
 function info(id, name) {
   const k = INGREDIENTS[id];
@@ -479,8 +487,8 @@ $('#stage').addEventListener('click', e => {
 /* ================= pantry ================= */
 let anims = [], opened = false, visit = 0, signsUp = false, wideOpen = false;
 // the door and shelf pictures are fetched and unpacked early, so the doors are solid from the very first frame
-const doorPics = ['d1L', 'd1R', 'in1'].map(n => { const i = new Image(); i.src = `img/${n}.jpg`; return i; });
-const doorsReady = Promise.all(doorPics.map(i => i.decode().catch(() => {}))); let doorsIn = false; doorsReady.then(() => { doorsIn = true; });
+const DOORS = ['img/d1L.jpg', 'img/d1R.jpg', 'img/in1.webp'];
+let doorsReady = null,  doorsIn = false; const hangDoors = () => doorsReady ||= Promise.all(DOORS.map(warm)).then(() => { doorsIn = true; });
 function drawPantry(dropId) {
   const s = innerHeight / 900, by = {}; stock().forEach(i => (by[info(i).c] ||= []).push(i));
   const size = i => { const j = info(i).jar; return j ? [j[1] * .86, j[2] * .86] : [112, 112]; };
@@ -493,7 +501,7 @@ function drawPantry(dropId) {
   const thing = i => { const f = info(i), [w, h] = size(i); return `<button type="button" class="jar ${f.jar ? '' : 'bowlup'} ${i === dropId ? 'drop' : ''}" data-jar="${esc(i)}" aria-label="${esc(f.n)}${daysLeft(i) === null ? '' : ', ' + inDays(daysLeft(i)) + (daysLeft(i) > 0 ? ' left' : '')}" style="width:${w}px;height:${h}px;--b:${w}px">${f.jar ? `<img src="img/${f.jar[0]}.webp" alt="">` : pic(f)}<span class="strip">${esc(f.n)}</span>${tag(i)}</button>`; };
   const c = $('#cup'); c.style.cssText = `width:${W}px;height:900px;transform:scale(${s})`; c.style.perspectiveOrigin = '50% 44%';
   $('#cupscroll').firstElementChild.style.marginRight = `${W * s - W}px`;
-  const shelves = `<img src="img/in1.jpg" alt="" decoding="sync">${rows.map((r, k) => `<div class="shelf" data-y="${[299, 590][k]}" style="bottom:${900 - [299, 590][k]}px;height:0;--lh:${[176, 206][k]}px">${r.map(x => `<section class="aisle" data-aisle="${x.c}" aria-label="${esc(x.n)}">${x.ids.map(thing).join('') || `<button type="button" class="gap" data-stock="${x.c}" aria-label="Add to ${esc(x.n.toLowerCase())}">+</button>`}${x.all > x.ids.length ? `<button type="button" class="jar more" data-drawer="${x.c}" aria-label="See all ${x.all} in ${esc(x.n.toLowerCase())}"><b>+${x.all - x.ids.length}</b><span class="strip">See all</span></button>` : ''}<h2><button type="button" data-drawer="${x.c}">${esc(x.n)}${ARR('M5 9l7 7 7-7')}</button></h2><i class="beam"></i><i class="lamp"></i></section>`).join('')}</div>`).join('')}<div class="dim"></div>`;
+  const shelves = `<img src="img/in1.webp" alt="" decoding="sync">${rows.map((r, k) => `<div class="shelf" data-y="${[299, 590][k]}" style="bottom:${900 - [299, 590][k]}px;height:0;--lh:${[176, 206][k]}px">${r.map(x => `<section class="aisle" data-aisle="${x.c}" aria-label="${esc(x.n)}">${x.ids.map(thing).join('') || `<button type="button" class="gap" data-stock="${x.c}" aria-label="Add to ${esc(x.n.toLowerCase())}">+</button>`}${x.all > x.ids.length ? `<button type="button" class="jar more" data-drawer="${x.c}" aria-label="See all ${x.all} in ${esc(x.n.toLowerCase())}"><b>+${x.all - x.ids.length}</b><span class="strip">See all</span></button>` : ''}<h2><button type="button" data-drawer="${x.c}">${esc(x.n)}${ARR('M5 9l7 7 7-7')}</button></h2><i class="beam"></i><i class="lamp"></i></section>`).join('')}</div>`).join('')}<div class="dim"></div>`;
   if (c.firstChild) { $('.inside').innerHTML = shelves; }
   else c.innerHTML = `<div class="cam"><div class="case"></div><div class="inside">${shelves}</div><div class="dk"></div>${['l', 'r'].map(d => `<div class="leaf ${d}"><div class="back"></div><button type="button" class="front" data-doors aria-label="Open the pantry doors"><img src="img/d1${d.toUpperCase()}.jpg" alt="" decoding="sync"><b class="rough">${d === 'l' ? 'Pan' : 'try'}</b></button></div>`).join('')}</div>`;
   L.cupW = W * s; drawPantryUi(); light(spot); if (inDrawer) drawDrawer();
@@ -509,7 +517,11 @@ function drawDrawer() {
   $('#drawer .floor').scrollTop = at;
 }
 const behind = off => ['#pantry', '#dock', '#me'].forEach(x => { $(x).inert = off; });
-function openDrawer(c) { drawerFrom = document.activeElement; inDrawer = c; drawDrawer(); const d = $('#drawer'); d.hidden = false; d.classList.remove('in'); void d.offsetWidth; d.classList.add('in'); behind(true); d.querySelector('.dx').focus({ preventScroll: true }); }
+async function openDrawer(c) {
+  const by = document.activeElement, day = visit; await soon([...shelfOf(c).map(i => info(i).img), 'img/wood.webp', 'img/strip.webp'], 1500);
+  if (view !== 'pantry' || visit !== day || inDrawer) return; pullOut(c, by);
+}
+function pullOut(c, by) { drawerFrom = by; inDrawer = c; drawDrawer(); const d = $('#drawer'); d.hidden = false; d.classList.remove('in'); void d.offsetWidth; d.classList.add('in'); behind(true); d.querySelector('.dx').focus({ preventScroll: true }); }
 function closeDrawer() { if (!inDrawer) return; const c = inDrawer; inDrawer = null; $('#drawer').hidden = true; behind(false); (drawerFrom?.isConnected ? drawerFrom : $(`.aisle [data-drawer=${c}]`))?.focus({ preventScroll: true }); }
 $('#drawer').addEventListener('click', e => {
   if (e.target.id === 'drawer') return closeDrawer(); const t = e.target.closest('button'); if (!t) return;
@@ -570,7 +582,7 @@ function swing(open) {
     const done = () => { if (still()) { wideOpen = true; sc.classList.add('open'); } }, sign = () => { if (!still()) return; const p = $('#pantryui'); signsUp = true; p.classList.remove('off'); p.classList.add('hello'); setTimeout(() => p.classList.remove('hello'), 1700); };
     const run = () => { start(); setTimeout(done, calm ? 0 : 3000); setTimeout(sign, calm ? 0 : 2700); };
     // on a slow connection the closed pantry waits out of sight for its pictures, three seconds at most
-    if (doorsIn) run(); else { $('#cup').classList.add('wait'); Promise.race([doorsReady, new Promise(r => setTimeout(r, 3000))]).then(run); }
+    if (doorsIn) run(); else { $('#cup').classList.add('wait'); Promise.race([hangDoors(), new Promise(r => setTimeout(r, 3000))]).then(run); }
   }
   if (calm) anims.forEach(a => a.finish());
 }
@@ -656,7 +668,9 @@ $('#panel').addEventListener('click', e => {
 /* ================= the wall of recipes ================= */
 let tab = 'all', query = '', most = true, now = [];
 const shown = () => now;
-const card = (r, i = 0) => { const m = marks(r.id), ph = photo(r), t = r.title || [r.name]; return `<article class="card ${SKINS(i)} ${picking?.includes(r.id) ? 'picked' : ''}" data-id="${esc(r.id)}"><h3 style="${innerWidth <= 640 ? fit(t, 30, 118) : fit(t, 54, 200)}">${t.map(esc).join('<br>')}</h3><a class="go2" href="#recipe-${esc(r.id)}" aria-label="${esc(r.name)}, ${r.time} minutes"></a><button type="button" class="star" data-star="${esc(r.id)}" aria-pressed="${!!m.star}" aria-label="Star ${esc(r.name)}">${STAR}</button><div class="art">${ph ? `<img src="${esc(ph)}" alt="" class="${r.asset ? 'own' : ''}">` : mise(r, innerWidth <= 640 ? 168 : 300)}</div><span class="strip">${r.time} min</span>${m.tried ? `<span class="stamp">${cooked(r.id) > 1 ? `Cooked ${cooked(r.id)}x` : 'Tried it'}</span>` : m.want ? '<span class="stamp want">Want to try</span>' : ''}</article>`; };
+/* the small copy of a dish, for cards and little plates */
+const thumb = r => { const u = photo(r); return u?.startsWith('img/d/') ? u.replace('/d/', '/t/') : u; };
+const card = (r, i = 0) => { const m = marks(r.id), ph = thumb(r), t = r.title || [r.name]; return `<article class="card ${SKINS(i)} ${picking?.includes(r.id) ? 'picked' : ''}" data-id="${esc(r.id)}"><h3 style="${innerWidth <= 640 ? fit(t, 30, 118) : fit(t, 54, 200)}">${t.map(esc).join('<br>')}</h3><a class="go2" href="#recipe-${esc(r.id)}" aria-label="${esc(r.name)}, ${r.time} minutes"></a><button type="button" class="star" data-star="${esc(r.id)}" aria-pressed="${!!m.star}" aria-label="Star ${esc(r.name)}">${STAR}</button><div class="art">${ph ? `<img src="${esc(ph)}" alt="" ${i > 7 ? 'loading="lazy" ' : ''}decoding="async" class="${r.asset ? 'own' : ''}">` : mise(r, innerWidth <= 640 ? 168 : 300)}</div><span class="strip">${r.time} min</span>${m.tried ? `<span class="stamp">${cooked(r.id) > 1 ? `Cooked ${cooked(r.id)}x` : 'Tried it'}</span>` : m.want ? '<span class="stamp want">Want to try</span>' : ''}</article>`; };
 function drawRecipes() {
   const all = recipes(), rush = rescues().length;
   const count = { star: 0, want: 0, tried: 0 }; all.forEach(r => { const m = marks(r.id); for (const k in count) if (m[k]) count[k]++; });
@@ -777,7 +791,7 @@ function wakeTimers() {
 const ringing = () => Object.keys(timers).filter(k => timers[k].up);
 const nextTimer = () => ringing()[0] || Object.keys(timers).sort((a, b) => (timers[a].end ? 0 : 1) - (timers[b].end ? 0 : 1) || leftOf(timers[a]) - leftOf(timers[b]))[0] || null;
 const timerNames = t => { const r = t.r && recipe(t.r); return r ? [r.name, t.h] : [t.h, 'Your own timer']; };
-const timerPic = t => { const r = t.r && recipe(t.r); return (r && photo(r)) || 'app/tab-96.png'; };
+const timerPic = t => { const r = t.r && recipe(t.r); return (r && thumb(r)) || 'app/tab-96.png'; };
 function startTimer(k, t, secs, near) {
   timers[k] = { ...t, full: secs, left: secs, end: Date.now() + secs * 1000 }; readySound();
   const fresh = tm.hidden; nb.front = k; if (near && !calm) flyUp(near, fresh); keepTimers(); tick();
@@ -1102,7 +1116,7 @@ function pourGo(open) {
   if (!pour.raf) { pour.last = performance.now(); pour.raf = requestAnimationFrame(pourStep); }
 }
 function offerApp() {
-  const can = !!installer && !asApp(), b = $('#add [data-getapp]'); if (b) b.hidden = !(can && BB.owner);
+  const can = !!installer && !asApp(), b = $('#add [data-getapp]'); if (b) b.hidden = !(can && BB.owner && PHONE.matches);
   const show = LIVE && view === 'tray' && PHONE.matches && !asApp() && (can || IOS) && !Object.keys(timers).length;
   if (show === !ga.hidden) return;
   ga.hidden = !show; clearTimeout(pour.timer); cancelAnimationFrame(pour.raf); pour.raf = 0; if (!show) return;
@@ -1457,7 +1471,10 @@ function reels() {                                      // the saved ones, plus 
 let rTab = '', rGroup = 'cui', rq = '';
 const tilt = s => { let h = 7; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) % 997; return (h / 997 * 5 - 2.5).toFixed(2); };
 const polaroid = (x, big) => `<span class="pola ${big ? 'big' : ''}" style="--r:${tilt(x.c)}deg"><img ${from(x.img)} alt="" ${big ? '' : 'loading="lazy" decoding="async"'}></span>`;
-const reelCard = x => `<button type="button" class="rcard" data-reel="${esc(x.c)}"><i class="pill ${x.st}">${HOLDS[x.st]}</i><span class="pola" style="--r:${tilt(x.c)}deg"><img ${from(x.img)} alt="" loading="lazy" decoding="async"><b>${esc(x.n)}</b><small>@${esc(x.who)}</small></span></button>`;
+const small = u => String(u).replace(/^img\/r\/s/, 'img/rs/s');
+const near = new IntersectionObserver(l => l.forEach(x => { if (!x.isIntersecting) return; near.unobserve(x.target); x.target.style.background = x.target.dataset.bg; }), { rootMargin: '700px 0px' });
+const later = u => { const a = from(small(u)); return a.replace(/ style="background:(.*)"$/, ' data-bg="$1"'); };
+const reelCard = x => `<button type="button" class="rcard" data-reel="${esc(x.c)}"><i class="pill ${x.st}">${HOLDS[x.st]}</i><span class="pola" style="--r:${tilt(x.c)}deg"><img ${later(x.img)} alt="" loading="lazy" decoding="async"><b>${esc(x.n)}</b><small>@${esc(x.who)}</small></span></button>`;
 function drawReels() {
   const all = reels(), n = k => all.filter(x => x.st === k).length;
   $('#reels').innerHTML = `<div class="rwrap"><header class="rtop"><h1 class="rough">Reels</h1>${findBox('rfind', rq, 'dish or creator', 'Search reels')}</header>
@@ -1474,6 +1491,7 @@ function drawReelWall() {
   let list = [...g]; if (rGroup) list.sort((a, b) => (a[0] === 'Other') - (b[0] === 'Other') || b[1].length - a[1].length || a[0].localeCompare(b[0]));
   if (rGroup === 'who') { const one = list.filter(x => x[1].length === 1); if (one.length > 3) list = [...list.filter(x => x[1].length > 1), ['Saved once', one.flatMap(x => x[1])]]; }
   $('#rwall').innerHTML = list.map(([k, v]) => `<section class="rsec">${k ? `<h2><button type="button" data-fold="${esc(k)}" aria-expanded="${!shutOff(k)}">${rGroup === 'who' && k !== 'Saved once' ? '@' : ''}${esc(k)} <small>${v.length}</small>${ARR('M5 9l7 7 7-7')}</button></h2>` : ''}<div class="rgrid"${k && shutOff(k) ? ' hidden' : ''}>${v.map(reelCard).join('')}</div></section>`).join('');
+  $('#rwall').querySelectorAll('[data-bg]').forEach(x => near.observe(x));
 }
 $('#reels').addEventListener('input', e => { if (e.target.id === 'rfind') { rq = e.target.value; drawReelWall(); } });
 $('#reels').addEventListener('change', e => { if (e.target.id === 'rgroup') { rGroup = e.target.value; drawReelWall(); } });
@@ -1500,7 +1518,7 @@ let spinning = 0;
 function surprise(isReel, again) {
   const pool = isReel ? reels().filter(x => (!rTab || x.st === rTab) && (!cuiPick.reels || x.cui === cuiPick.reels)) : shown(), my = ++spinning; if (!pool.length) return toast('Nothing to pick from here');
   const mix = [...pool].sort(() => Math.random() - .5), N = calm ? 0 : 11, seq = Array.from({ length: N + 1 }, (_, i) => mix[i % mix.length]), win = seq[N], face = x => isReel ? polaroid(x, true) : card(x, pool.indexOf(x)).replace(/<a class="go2".*?<\/a>/, '').replace(/<button.*?<\/button>/s, '');
-  seq.slice(0, 12).forEach(x => { const u = isReel ? x.img : photo(x); if (u) new Image().src = u.split('#')[0]; });
+  seq.slice(0, 12).forEach(x => { const u = isReel ? x.img : thumb(x); if (u) new Image().src = u.split('#')[0]; });
   popUp(`<div class="spin ${isReel ? '' : 'poster'}"><div class="spinner" aria-hidden="true"></div><div class="won" aria-live="polite"></div></div>`, 'surprise ' + (isReel ? '' : 'blue'));
   const sp = $('.spinner'), at = i => { if (sp.dataset.i !== '' + i) { sp.dataset.i = i; sp.innerHTML = face(seq[i]); } }, T = 3300, t0 = performance.now();
   const land = () => {
@@ -1549,7 +1567,7 @@ async function checkMerge(ids, first) {
   popUp(`<h2>${plan.same ? 'Yes, the same dish' : 'Not really the same dish'}</h2><p class="lead">${esc(plan.why)}</p><div class="mplan"><div class="mm">${bowl(main0, 170)}<b>${esc(main0.name)}</b><span>The main recipe</span></div><div class="mo2">${others.map(o => `<div class="mrow">${bowl(o, 84)}<div><b>${esc(o.name)}</b>${plan.alts.filter(a => a.from === o.id).map(a => `<p><em>Step ${a.step + 1}: ${esc(a.h)}.</em> ${esc(a.t)}</p>`).join('')}<button type="button" class="lnk" data-main="${esc(o.id)}">Make this the main one</button></div></div>`).join('')}</div></div>
     <div class="btns"><button type="button" class="${plan.same ? 'rbtn' : 'rline'}" data-merge>${plan.same ? 'merge them' : 'merge anyway'}</button><button type="button" class="${plan.same ? 'rline' : 'rbtn'}" data-shut>keep them apart</button></div>`, 'cream wide');
 }
-const bowl = (r, n) => photo(r) ? `<img src="${esc(photo(r))}" alt="" width="${n}" height="${n}" class="${r.asset ? 'own' : ''}">` : mise(r, n);
+const bowl = (r, n) => photo(r) ? `<img src="${esc(n > 270 ? photo(r) : thumb(r))}" alt="" width="${n}" height="${n}" class="${r.asset ? 'own' : ''}">` : mise(r, n);
 const bare = ({ id, own, ...r }) => r;
 function doMerge() {
   const main = recipe(plan.main), src = [...(main.src || [])], alts = [...(main.alts || [])], others = plan.ids.filter(i => i !== plan.main).map(recipe);
@@ -1765,10 +1783,38 @@ function boot(d) {
   if (d?.cur) { cur = d.cur; step = d.step || 0; Object.assign(timers, d.timers || {}); }
   wakeTimers(); loadTalk(); go(); if (d?.add && view === 'add') d.add.forEach(([i, v]) => { const e = document.getElementById(i); if (e) e.value = v; });
   requestAnimationFrame(frame);
-  const early = () => mapKit().catch(() => {}); if (view !== 'cuisines') setTimeout(() => window.requestIdleCallback ? requestIdleCallback(early, { timeout: 2500 }) : early(), 600);
+}
+/* the loading screen: it stays until what the first page shows is ready and the saved kitchen has arrived, eight seconds after opening the address at the very most */
+const page = () => decodeURIComponent(location.hash.slice(1)) || 'tray', slim = innerWidth <= 820;
+const WALL1 = slim ? 'img/wall1-m.webp' : 'img/wall1.webp', stockPics = () => stock().flatMap(i => { const f = info(i); return [f.img, view === 'pantry' || page() === 'pantry' ? f.jar && `img/${f.jar[0]}.webp` : null]; });
+const topReels = () => { const all = reels(), n = {}; all.forEach(x => { n[x.cui] = (n[x.cui] || 0) + 1; }); const top = Object.keys(n).filter(k => k !== 'Other').sort((a, b) => n[b] - n[a] || a.localeCompare(b))[0]; return all.filter(x => x.cui === top).slice(0, slim ? 4 : 6); };
+function firstPics() {
+  const p = page(), base = ['img/strip.webp', p === 'tray' || p === 'pantry' || p === 'wall' ? WALL1 : 'img/wall3.webp'];
+  if (p === 'pantry') return [...base, ...DOORS, ...stockPics()];
+  if (p === 'recipes') return [...base, ...[...recipes()].sort((a, b) => cuiOf(a).localeCompare(cuiOf(b))).slice(0, slim ? 6 : 8).map(thumb)];
+  if (p.startsWith('recipe-')) { const r = recipe(p.slice(7)); return [...base, 'img/torn1.webp', 'img/sign1.webp', 'img/belt1.webp', 'img/paper.webp', ...(r ? [photo(r), ...r.ing.slice(0, 8).map(([i, , n]) => info(i, n).img)] : [])]; }
+  if (p === 'reels') return [...base, ...topReels().map(x => small(x.img))];
+  if (['cuisines', 'add', 'signin', 'wall'].includes(p)) return [...base, 'img/paper.webp'];
+  return [...base, 'img/tray1.webp', 'img/sign1.webp', 'img/receipt.webp', 'img/belt1.webp', ...(slim ? [] : ['img/ring1.webp']), ...stockPics().slice(0, slim ? 16 : 28)];
+}
+/* once somebody is in, the pictures the other pages share are fetched quietly, one at a time. Not on a very slow line or when saving data */
+async function restOfPics() {
+  const n = navigator.connection; if (n?.saveData || /2g/.test(n?.effectiveType || '')) return;
+  const all = [...DOORS, ...stock().flatMap(i => { const f = info(i); return [f.img, f.jar && `img/${f.jar[0]}.webp`]; }), 'img/wood.webp', 'img/wall3.webp', 'img/paper.webp', 'img/belt1.webp', 'img/torn1.webp', 'img/sign1.webp', 'img/cream.webp', WALL1, 'img/tray1.webp', 'img/receipt.webp', ...recipes().slice(0, 12).map(thumb)];
+  for (const u of all) await warm(u);
+  if (view !== 'cuisines') await mapKit();
+}
+async function openUp(d) {
+  const lid = window.lid, set = f => { if (lid) lid.p = Math.max(lid.p, f); }, left = () => Math.max(400, 8000 - performance.now()), wait = ms => new Promise(r => setTimeout(r, ms));
+  const kitchen = LIVE && !pulledOnce ? Promise.race([new Promise(r => { const k = setInterval(() => { if (pulledOnce) { clearInterval(k); r(); } }, 60); setTimeout(() => { clearInterval(k); r(); }, 3000); })]) : Promise.resolve();
+  const go1 = async list => { let n = 0; await Promise.race([Promise.all(list.map(u => warm(u).then(() => set(++n / (list.length + 1))))), wait(left())]); };
+  try { await go1([...new Set(firstPics().filter(Boolean))]); await Promise.race([Promise.all([kitchen, document.fonts?.ready]), wait(Math.min(3000, left()))]); await go1([...new Set(firstPics().filter(Boolean))]); } catch {}
+  try { await lid?.flood(); } catch {}
+  boot(d); setTimeout(() => requestAnimationFrame(() => lid?.open().catch(() => $('#load')?.remove())), 90);   // the page's first paint is heavy, so it happens behind the yellow
+  setTimeout(() => restOfPics().catch(() => {}), 1200);
 }
 catchShare();
-if (h?.ready) h.ready(d => boot(d || {})); else boot(h?.data || {});
+if (h?.ready) h.ready(d => openUp(d || {})); else openUp(h?.data || {});
 document.fonts?.ready.then(() => view === 'tray' && !whip && !holding && drawHome());
 connect().catch(() => {});
 if (window.claude?.use) {
