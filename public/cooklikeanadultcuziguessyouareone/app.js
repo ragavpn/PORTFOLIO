@@ -579,7 +579,7 @@ function stockPanel(msg = '', aisle = '') {
   const item = i => { const f = info(i); return `<button type="button" data-tog="${esc(i)}" aria-pressed="${have(i)}">${pic(f)}${esc(f.n)}${tag(i)}</button>`; };
   const ids = allIds(), order = [...AISLES].sort((a, b) => (b[0] === aisle) - (a[0] === aisle));
   panel(`<h2 id="ptitle">What is in?</h2><p style="margin:0">Tap to add something, or tap again when it runs out.</p>
-    <form class="buy" id="buy" data-aisle="${esc(aisle)}"><label>Bought something?<input id="buyname" autocomplete="off" placeholder="${aisle ? 'Something for ' + esc(AISLE[aisle].toLowerCase()) : 'Name it'}"></label><label>Use by, if it has one<input id="buyexp" type="date" min="${day()}"></label><button class="lime">Add</button></form>
+    <form class="buy" id="buy" data-aisle="${esc(aisle)}"><label>Bought something?<input id="buyname" autocomplete="off" placeholder="${aisle ? 'Something for ' + esc(AISLE[aisle].toLowerCase()) : 'Name it'}"></label><label>Use by, optional<input id="buyexp" type="date" min="${day()}"></label><button class="lime">Add</button></form>
     ${caps.see ? `<button type="button" class="line" data-photos style="width:100%">${CAM} Add from photos</button>` : ''}
     <p id="stockmsg" role="status" style="margin:10px 0 0">${esc(msg)}</p>
     ${order.map(([c, n]) => { const x = ids.filter(i => info(i).c === c); return x.length ? `<h3>${esc(n)}</h3><div class="stock">${x.map(item).join('')}</div>` : ''; }).join('')}`, refresh);
@@ -602,7 +602,7 @@ const helpFor = id => canMake(id) ? 'Make it' : SWAPS[id] ? 'Swap it' : '';
 const helpBtn = (id, cls) => helpFor(id) ? `<button type="button" class="${cls}" data-help="${esc(id)}" aria-label="${helpFor(id)}: ${esc(info(id).n)}">${helpFor(id)}</button>` : '';
 function helpPanel(id, n) {
   const h = canMake(id), s = SWAPS[id], out = h ? h.need.filter(i => !got(i)) : [];
-  panel(`<h2 id="ptitle">No ${esc((n || info(id).n).toLowerCase())}?</h2>${s ? `<p class="swap">${h ? '<b>Quick swap</b>' : ''}${esc(s)}${swapTags(id)}</p>` : ''}${h ? `<h3>${s ? 'Or make' : 'Make'} ${esc(h.n[0].toLowerCase() + h.n.slice(1))}</h3><p style="margin:0">About ${h.min} minutes. ${out.length ? `You still need ${esc(andList(out).toLowerCase())}.` : 'You have everything for it.'}</p><div class="useb" style="--b:88px;margin:18px 0">${h.need.map(i => `<span class="${out.includes(i) ? 'lack' : ''}">${out.includes(i) ? pic(info(i)).replace(/<\/span>$/, '<i class="pill just gone">Missing</i></span>') : pic(info(i))}<small>${esc(info(i).n)}</small></span>`).join('')}</div><ol class="how">${h.how.map(x => `<li>${esc(x)}</li>`).join('')}</ol><button type="button" class="lime" data-homed="${esc(id)}">Made it, tick it off</button>` : ''}`);
+  panel(`<h2 id="ptitle">No ${esc((n || info(id).n).toLowerCase())}?</h2>${s ? `<p class="swap">${h ? '<b>Quick swap</b>' : ''}${esc(s)}${swapTags(id)}</p>` : ''}${h ? `<h3>${s ? 'Or make' : 'Make'} ${esc(h.n[0].toLowerCase() + h.n.slice(1))}</h3><p style="margin:0">About ${h.min} minutes. ${out.length ? `You still need ${esc(andList(out).toLowerCase())}.` : 'You have everything for it.'}</p><div class="useb" style="--b:88px;margin:18px 0">${h.need.map(i => `<span class="${out.includes(i) ? 'lack' : ''}">${out.includes(i) ? pic(info(i)).replace(/<\/span>$/, '<i class="pill just gone">Missing</i></span>') : pic(info(i))}<small>${esc(info(i).n)}</small></span>`).join('')}</div><ol class="how">${h.how.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}`);
 }
 $('#panel').addEventListener('submit', e => {
   e.preventDefault(); const f = e.target;
@@ -620,7 +620,6 @@ $('#panel').addEventListener('click', e => {
   else if (d.tog) { setHave(d.tog, !have(d.tog)); t.setAttribute('aria-pressed', have(d.tog)); }
   else if (d.ontray) { shut(); if (landed) clearTray(); if (tray.length < 7 && !tray.includes(d.ontray)) tray.push(d.ontray); location.hash = 'tray'; }
   else if (d.used) { setHave(d.used, false); shut(); drawPantry(); toast(info(d.used).n + ' is off the shelf'); }
-  else if (d.homed) { setHave(d.homed, true); shut(); drawRecipe(); toast(info(d.homed).n + ' is ticked off'); }
   else if ('photos' in d) photoPanel();
   else if ('pick' in d) $('#shots').click();
   else if (d.unshot) { shots.splice(+d.unshot, 1); photoPanel(); }
@@ -695,10 +694,9 @@ const fixable = r => lacking(r).filter(([i]) => helpFor(i));
 function diyPop(r) {
   const all = fixable(r), make = all.filter(([i]) => canMake(i)), swap = all.filter(([i]) => !canMake(i)).sort((a, b) => swapReady(b[0]) - swapReady(a[0]));
   popUp(`<h2>${make.length ? 'Make it yourself' : 'Swap it instead'}</h2><p class="lead">${make.length ? `${make.length === 1 ? 'One thing' : make.length + ' things'} you are missing for ${esc(r.name)} can be made at home.` : `Nothing you are missing for ${esc(r.name)} is worth making at home, but these will do in its place.`}</p>
-  ${make.map(([i, q, n]) => { const h = canMake(i), out = h.need.filter(x => !got(x)); return `<section class="diy">${pic(info(i, n))}<div><h3>${esc(n || info(i).n)}</h3><p class="mo">${h.min} minutes. The recipe needs ${amount(q)}.</p><ul class="needs">${h.need.map(x => `<li class="${out.includes(x) ? 'no' : ''}">${esc(info(x).n)}</li>`).join('')}</ul><ol class="how">${h.how.map(x => `<li>${esc(x)}</li>`).join('')}</ol><button type="button" class="lime" data-homed="${esc(i)}">Made it, tick it off</button></div></section>`; }).join('')}
+  ${make.map(([i, q, n]) => { const h = canMake(i), out = h.need.filter(x => !got(x)); return `<section class="diy">${pic(info(i, n))}<div><h3>${esc(n || info(i).n)}</h3><p class="mo">${h.min} minutes. The recipe needs ${amount(q)}.</p><ul class="needs">${h.need.map(x => `<li class="${out.includes(x) ? 'no' : ''}">${esc(info(x).n)}</li>`).join('')}</ul><ol class="how">${h.how.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div></section>`; }).join('')}
   ${swap.length ? `${make.length ? '<h2 class="or">Or swap these</h2>' : ''}<ul class="swaps">${swap.map(([i, , n]) => `<li class="${swapReady(i) ? '' : 'cant'}">${pic(info(i, n))}<p><b>${esc(n || info(i).n)}</b>${esc(SWAPS[i])}${swapTags(i)}</p></li>`).join('')}</ul>` : ''}`, 'diypop');
 }
-dlg.addEventListener('click', e => { const b = e.target.closest('[data-homed]'); if (!b) return; const r = recipe(cur); setHave(b.dataset.homed, true); toast(info(b.dataset.homed).n + ' is ticked off'); drawRecipe(); if (fixable(r).length) diyPop(r); else popDown(); });
 /* the button waits until the belt has been scrolled into view */
 const beltSeen = new IntersectionObserver(l => l.forEach(x => { if (x.isIntersecting) { x.target.classList.add('seen'); beltSeen.unobserve(x.target); } }), { threshold: .6 });
 const tkey = () => cur + ':' + step;
@@ -712,35 +710,220 @@ const ARR = d => `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24
 function drawStep() {
   const r = recipe(cur), s = r.steps[step], end = step === r.steps.length - 1, alts = (r.alts || []).filter(a => a.step === step);
   $('#stepbox').innerHTML = `<div class="pips" role="group" aria-label="Steps">${r.steps.map((x, i) => `<button type="button" data-step="${i}" class="${i <= step ? 'on' : ''}" ${i === step ? 'aria-current="step"' : ''} aria-label="Step ${i + 1}, ${esc(x.h)}"></button>`).join('')}</div>
-  <div class="stepgrid"><div class="numcol"><p class="num rough" aria-hidden="true">${step + 1}</p>${stillOf(r, step) ? '<button type="button" class="line look" data-look>How it should look</button>' : ''}</div><div class="steptxt"><span class="mo">Step ${step + 1} of ${r.steps.length}</span><h2>${esc(s.h)}</h2><p>${amount(s.t)}</p><div class="btns">${s.min ? '<button type="button" class="lime pop" data-t="go" style="min-width:190px"></button><button type="button" class="line" data-t="plus">+1 min</button>' : ''}</div><div class="btns stepnav">${step ? `<button type="button" class="line" data-step="${step - 1}">${ARR('M19 12H6M11 6l-6 6 6 6')} Back</button>` : ''}${end ? `<button type="button" class="${s.min ? 'line' : 'lime'} pop" data-done>${marks(cur).tried ? 'Cooked again' : 'I cooked it'}</button>` : `<button type="button" class="${s.min ? 'line' : 'lime'} pop" data-step="${step + 1}">Next step ${ARR('M5 12h13M13 6l6 6-6 6')}</button>`}</div></div>
+  <div class="stepgrid"><div class="numcol"><p class="num rough" aria-hidden="true">${step + 1}</p>${stillOf(r, step) ? '<button type="button" class="line look" data-look>How it should look</button>' : ''}</div><div class="steptxt"><span class="mo">Step ${step + 1} of ${r.steps.length}</span><h2>${esc(s.h)}</h2><p>${amount(s.t)}</p><div class="btns"><button type="button" class="lime pop" data-t="go" style="min-width:190px"${s.min ? '' : ' hidden'}></button><button type="button" class="line" data-t="edit"></button></div><div class="btns stepnav">${step ? `<button type="button" class="line" data-step="${step - 1}">${ARR('M19 12H6M11 6l-6 6 6 6')} Back</button>` : ''}${end ? `<button type="button" class="${s.min ? 'line' : 'lime'} pop" data-done>${marks(cur).tried ? 'Cooked again' : 'I cooked it'}</button>` : `<button type="button" class="${s.min ? 'line' : 'lime'} pop" data-step="${step + 1}">Next step ${ARR('M5 12h13M13 6l6 6-6 6')}</button>`}</div></div>
   <div class="side">${s.min ? dial() : `<div class="useb">${(s.use || []).slice(0, 4).map(i => pic(info(i, r.ing.find(x => x[0] === i)?.[2]))).join('')}</div>`}</div></div>
   ${alts.map(a => `<div class="alt vary">${cover(codeOf(r.src?.[a.src]?.[2])) ? `<span class="pola" style="--r:-3deg"><img ${from(cover(codeOf(r.src[a.src][2])))} alt=""></span>` : ''}<div><span class="vtag">${r.src?.[a.src] ? `${esc(r.src[a.src][0])} does it this way` : 'Another way'}</span><h3>${esc(a.h)}</h3><p>${amount(a.t)}</p>${r.src?.[a.src]?.[2] ? `<p>${reel(r.src[a.src], 'Watch that reel', 'lnk')}</p>` : ''}</div></div>`).join('')}`;
   tick();
 }
 function dial() {
   let k = '', n = ''; for (let i = 0; i < 60; i++) k += `<line x1="200" y1="${i % 5 ? 26 : 22}" x2="200" y2="${i % 5 ? 36 : 46}" stroke="#1D1A18" stroke-width="${i % 5 ? 2 : 4}" transform="rotate(${i * 6} 200 200)"/>`;
-  for (let i = 0; i < 12; i += 3) { const a = i * Math.PI / 6; n += `<text x="${200 + 128 * Math.sin(a)}" y="${210 - 128 * Math.cos(a)}" text-anchor="middle" font-family="Anton" font-size="27">${i * 5 || 60}</text>`; }
-  return `<div class="dial"><svg viewBox="0 0 400 400" aria-hidden="true"><path id="wedge" fill="#C5311B"/>${k}${n}<g id="hand"><path d="M200 236L200 62" stroke="#1D1A18" stroke-width="5" stroke-linecap="round"/><circle cx="200" cy="200" r="17"/><circle cx="200" cy="200" r="6" fill="#EFB22B"/></g></svg><output id="left" role="timer"></output></div>`;
+  for (let i = 0; i < 12; i += 3) { const a = i * Math.PI / 6; n += `<text x="${200 + 128 * Math.sin(a)}" y="${210 - 128 * Math.cos(a)}" text-anchor="middle" font-family="Anton" font-size="27" stroke="#FBF5E6" stroke-width="7" stroke-linejoin="round" paint-order="stroke">${i * 5 || 60}</text>`; }
+  return `<div class="dial"><svg viewBox="0 0 400 400" aria-hidden="true"><path id="wedge" fill="#C5311B"/>${k}<g id="hand"><path d="M200 236L200 62" stroke="#1D1A18" stroke-width="5" stroke-linecap="round"/><circle cx="200" cy="200" r="17"/><circle cx="200" cy="200" r="6" fill="#EFB22B"/></g>${n}</svg><output id="left" role="timer"></output></div>`;
 }
-/* timers keep running while you look at other pages */
+let keepStep = false;
+/* ---- timers. They keep running while you look at other pages, and after a reload. All of them live in one dark pill at the
+   top middle: the front one shows, the rest peek out from behind it. Tap it and it pours open into a card, swipe it to
+   get to the next timer, hold it (or pull it down) to carry it somewhere else. ---- */
 const timers = {}; let ac = null;
 const leftOf = t => t.end ? Math.max(0, (t.end - Date.now()) / 1000) : t.left;
-const mmss = s => { s = Math.ceil(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-function ding() { if (!ac) return; [0, .28, .56, 1.2, 1.48, 1.76].forEach(d => { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + d; o.frequency.value = 1320; o.connect(g).connect(ac.destination); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.28, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + .26); o.start(t); o.stop(t + .3); }); }
+const mmss = s => { s = Math.ceil(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
+const TKEEP = KEY + '-timers', tm = $('#timers'), tpill = $('#tpill'), tcard = $('#tcard'), ted = $('#tedit');
+const nb = { open: false, front: null, seen: '', x: null, y: 0, at: null, v: null, raf: 0, last: 0 };   // x and y stay empty until it is carried away from its place
+const keepTimers = () => { try { localStorage.setItem(TKEEP, JSON.stringify(timers)); } catch {} };
+function wakeTimers() {
+  let was = {}; try { was = JSON.parse(localStorage.getItem(TKEEP)) || {}; } catch {}
+  for (const k in was) { const t = was[k]; if (t && !timers[k] && !(t.end && Date.now() - t.end > 108e5)) timers[k] = t; }   // one that ran out over three hours ago is old news
+}
+const ringing = () => Object.keys(timers).filter(k => timers[k].up);
+const nextTimer = () => ringing()[0] || Object.keys(timers).sort((a, b) => (timers[a].end ? 0 : 1) - (timers[b].end ? 0 : 1) || leftOf(timers[a]) - leftOf(timers[b]))[0] || null;
+const timerNames = t => { const r = t.r && recipe(t.r); return r ? [r.name, t.h] : [t.h, 'Your own timer']; };
+const timerPic = t => { const r = t.r && recipe(t.r); return (r && photo(r)) || 'app/tab-96.png'; };
+function startTimer(k, t, secs, near) {
+  timers[k] = { ...t, full: secs, left: secs, end: Date.now() + secs * 1000 }; readySound();
+  const fresh = tm.hidden; nb.front = k; if (near && !calm) flyUp(near, fresh); keepTimers(); tick();
+}
+function stopTimer(k) { delete timers[k]; if (nb.front === k) nb.front = nextTimer(); if (!Object.keys(timers).length || !ringing().length) pourTimers(false); keepTimers(); tick(); }
+function flyUp(el, fresh) {                              // the button lets go of a drop, which runs up to the pill
+  const a = el.getBoundingClientRect(), d = document.createElement('i'), x = nb.x ?? innerWidth / 2, y = 37 + nb.y; if (!a.width) return;
+  d.className = 'tfly'; document.body.append(d); const p = (l, t, s) => `translate(${l - 12}px,${t - 12}px) scale(${s})`, fx = a.left + a.width / 2, fy = a.top + a.height / 2;
+  d.animate([{ transform: p(fx, fy, .4) }, { transform: p(fx + (x - fx) * .2, fy + (y - fy) * .3, 1.5), offset: .35 }, { transform: p(x, y, 1) }], { duration: 430, easing: 'cubic-bezier(.5,0,.3,1)' }).onfinish = () => d.remove();
+  if (fresh) nb.wait = Date.now() + 360;
+}
+
+/* the sound: a wound-up kitchen bell, twice, then four rising notes, round and round until somebody stops it */
+let bellBuf = null, alarm = null, awake = null, buzzAt = 0;
+function bell(c) {
+  const sr = c.sampleRate, n = sr * 6, b = c.createBuffer(1, n, sr), d = b.getChannelData(0);
+  const hit = (f, dec, parts) => { const h = new Float32Array(Math.floor(sr * dec * 5)); for (let i = 0; i < h.length; i++) { const t = i / sr; let v = 0; for (const [m, g] of parts) v += g * Math.sin(6.2832 * f * m * t); h[i] = v * Math.exp(-t / dec) * Math.min(1, t * 900); } return h; };
+  const mix = (h, at, g) => { const o = Math.floor(at * sr); for (let i = 0; i < h.length; i++) d[(o + i) % n] += h[i] * g; };   // wraps, so the loop has no seam
+  const ting = hit(1180, .16, [[1, 1], [2.76, .55], [5.4, .22]]), tong = hit(1480, .16, [[1, 1], [2.76, .5], [5.4, .2]]);
+  for (const at of [0, 2]) for (let i = 0; i < 24; i++) mix(i % 2 ? tong : ting, at + i * .064, .5);
+  [880, 1108.7, 1318.5, 1760].forEach((f, i) => mix(hit(f, .34, [[1, 1], [2, .4], [3, .15]]), 4.1 + i * .2, .9));
+  let top = 0; for (const v of d) top = Math.max(top, Math.abs(v)); for (let i = 0; i < n; i++) d[i] *= .92 / top;
+  return b;
+}
+function readySound() { try { ac ||= new AudioContext(); ac.resume(); bellBuf ||= bell(ac); } catch {} }   // a browser only lets a page make noise after a tap
+function ring(on) {
+  if (!on) { if (alarm) { try { alarm.stop(); } catch {} alarm = null; navigator.vibrate?.(0); } return; }
+  if (!alarm) { readySound(); if (!ac || !bellBuf) return; const g = ac.createGain(), t = ac.currentTime; alarm = ac.createBufferSource(); alarm.buffer = bellBuf; alarm.loop = true; g.gain.setValueAtTime(.3, t); g.gain.linearRampToValueAtTime(1, t + 8); alarm.connect(g).connect(ac.destination); alarm.start(); }
+  if (Date.now() > buzzAt) { buzzAt = Date.now() + 2000; try { navigator.vibrate?.([600, 250, 600]); } catch {} }
+}
+document.addEventListener('pointerdown', () => { if (Object.keys(timers).length && ac?.state !== 'running') readySound(); });
+async function stayAwake() {                             // the screen stays on while something is cooking, or the phone would sleep through the bell
+  const want = document.visibilityState === 'visible' && Object.values(timers).some(t => t.end);
+  if (want && !awake && navigator.wakeLock) { awake = 'asking'; try { awake = await navigator.wakeLock.request('screen'); awake.addEventListener('release', () => { awake = null; }); if (!Object.values(timers).some(t => t.end)) awake.release(); } catch { awake = null; } }
+  else if (!want && awake?.release) awake.release();
+}
+document.addEventListener('visibilitychange', () => { stayAwake(); tick(); });
+
+/* drawing the pill and the card */
+const tface = (t, big) => { const [a, b] = timerNames(t); return `<span class="tpic"><img ${from(timerPic(t))} alt=""></span><span class="ttx"><b>${esc(a)}</b><small>${esc(b)}</small></span>`; };
+const TI = d => `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><path d="${d}"/></svg>`;
+function drawTimers() {
+  const ks = Object.keys(timers), n = ks.length; document.body.classList.toggle('timing', !!n);
+  if (!timers[nb.front]) nb.front = nextTimer(); const t = timers[nb.front], fresh = tm.hidden && n;
+  tm.hidden = !n; offerApp(); if (!n) { nb.open = false; nb.at = null; nb.x = null; nb.y = 0; return; }
+  tm.classList.toggle('up', !!t.up); tm.dataset.n = Math.min(3, n); $('#tnum').textContent = n; $('#tnum').hidden = n < 2;
+  tpill.innerHTML = tface(t) + '<span class="tt"></span>';
+  const had = tcard.contains(document.activeElement) && document.activeElement.dataset;
+  tcard.innerHTML = `<div class="thead">${t.r && recipe(t.r) ? `<button type="button" class="tgo" data-tm="go" aria-label="Go to ${esc(timerNames(t).join(', '))}">${tface(t)}</button>` : `<div class="tgo">${tface(t)}</div>`}<button type="button" class="tx" data-tm="shut" aria-label="Close the timers">${TI('M5 15l7-7 7 7')}</button></div>
+  <div class="tbig">${n > 1 ? `<button type="button" data-tm="prev" aria-label="Previous timer">${TI('M15 5l-7 7 7 7')}</button>` : '<i></i>'}<output class="tt" role="timer"></output>${n > 1 ? `<button type="button" data-tm="next" aria-label="Next timer">${TI('M9 5l7 7-7 7')}</button>` : '<i></i>'}</div>
+  ${n > 1 ? `<div class="tdots" aria-hidden="true">${ks.map(k => `<i class="${k === nb.front ? 'on' : ''} ${timers[k].up ? 'up' : ''}"></i>`).join('')}</div>` : ''}
+  <div class="tbtns">${t.up ? '<button type="button" class="main" data-tm="stop">Stop</button><button type="button" data-tm="more">+1 min</button>' : `<button type="button" class="main" data-tm="pause">${t.end ? 'Pause' : 'Carry on'}</button><button type="button" data-tm="edit">Edit</button><button type="button" data-tm="stop">Stop</button>`}</div>
+  ${t.up ? '' : '<button type="button" class="tnew" data-tm="new">+ New timer</button>'}`;
+  if (had?.tm) (tcard.querySelector(`[data-tm=${had.tm}]`) || tcard.querySelector('.main')).focus({ preventScroll: true });
+  if (fresh) { nb.at = calm ? pillTo() : { l: -14, r: 14, t: 9, b: 37, x: 0, y: 23 }; nb.v = { l: 0, r: 0, t: 0, b: 0, x: 0, y: 0 }; tm.classList.add('young'); const w = Math.max(0, (nb.wait || 0) - Date.now()); tm.style.visibility = w ? 'hidden' : ''; setTimeout(() => { tm.style.visibility = ''; tm.classList.remove('young'); pourTimers(nb.open); }, w); placeTimers(); shapeDraw(); }
+  else pourTimers(nb.open);
+}
+function placeTimers() {
+  const cw = Math.min(344, innerWidth - 24), pw = innerWidth <= 820 ? Math.min(214, innerWidth - 136) : 264, half = (nb.open ? cw : pw) / 2 + 8;
+  tm.style.setProperty('--pw', pw + 'px'); tm.style.setProperty('--cw', cw + 'px');
+  const x = clamp(half, nb.x ?? innerWidth / 2, innerWidth - half), y = clamp(0, nb.y, Math.max(0, innerHeight - (nb.open ? tcard.offsetHeight : 46) - 100));
+  tm.style.transform = `translate(${x}px,${y}px)`; return [pw, cw];
+}
+function pillTo() {                                      // where the four edges and the drop should end up, measured from the middle of the pill
+  const [pw, cw] = placeTimers(), h = tcard.offsetHeight;
+  return nb.open ? { l: -cw / 2, r: cw / 2, t: 0, b: h, x: 0, y: h - 14 } : { l: -pw / 2, r: pw / 2, t: 0, b: 46, x: 0, y: 23 };
+}
+function shapeDraw() {
+  const p = nb.at, box = (el, l, r, t, b, rad) => { const s = el.style; s.transform = `translate(${l}px,${t}px)`; s.width = Math.max(8, r - l) + 'px'; s.height = Math.max(8, b - t) + 'px'; s.borderRadius = rad + 'px'; };
+  box(tm.querySelector('.blob'), p.l + 220, p.r + 220, p.t + 40, p.b + 40, Math.min((p.b - p.t) / 2, 26));
+  tm.querySelector('.drop').style.transform = `translate(${p.x + 208}px,${p.y + 28}px)`;
+  box(tm.querySelector('.tb1'), p.l + 11, p.r - 11, p.b - 40, p.b + 7, 23); box(tm.querySelector('.tb2'), p.l + 23, p.r - 23, p.b - 40, p.b + 14, 23);
+}
+function shapeStep(now) {
+  if (!nb.at) { nb.raf = 0; return; }
+  const dt = Math.min(.032, (now - nb.last) / 1000 || .016), to = pillTo(), p = nb.at, v = nb.v; nb.last = now; let busy = false;
+  const k = nb.open ? { l: 210, r: 210, t: 260, b: 170, x: 300, y: 420 } : { l: 260, r: 260, t: 260, b: 330, x: 300, y: 150 };
+  for (let n = 0; n < 4; n++) for (const e in to) { const h = dt / 4; v[e] += ((to[e] - p[e]) * k[e] - v[e] * 2 * .8 * Math.sqrt(k[e])) * h; p[e] += v[e] * h; }
+  for (const e in to) if (Math.abs(to[e] - p[e]) > .3 || Math.abs(v[e]) > 4) busy = true;
+  if (!busy) Object.assign(p, to); shapeDraw(); nb.raf = busy ? requestAnimationFrame(shapeStep) : 0;
+}
+function pourTimers(open) {
+  nb.open = open; if (!nb.at) return; tm.classList.toggle('open', open); tpill.inert = open; tcard.inert = !open; tpill.setAttribute('aria-expanded', open);
+  if (calm) { nb.at = pillTo(); shapeDraw(); } else if (!nb.raf) { nb.last = performance.now(); nb.raf = requestAnimationFrame(shapeStep); }
+}
+function turnTimers(by) {                                // the next one along, sliding in from the side it was pulled from
+  const ks = Object.keys(timers); if (ks.length < 2) return; nb.front = ks[(ks.indexOf(nb.front) + by + ks.length) % ks.length]; tick();
+  if (!calm) for (const e of nb.open ? tcard.querySelectorAll('.tgo,.tbig output') : [tpill]) e.animate([{ translate: by * 46 + 'px 0', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.9,.3,1)' });
+}
+function showTimer(k) { nb.front = k; tick(); pourTimers(true); }
 function tick() {
-  for (const k in timers) { const t = timers[k]; if (t.end && !t.up && t.end <= Date.now()) { t.up = true; ding(); toast('Time is up: ' + t.h); } }
-  const box = $('#timers'), live = Object.entries(timers).filter(([k, t]) => t.end && !(view === 'recipe' && k === tkey() && !t.up)), key = live.map(([k, t]) => k + t.up).join();
-  if (box.dataset.k !== key) { box.dataset.k = key; box.innerHTML = live.map(([k, t]) => `<button type="button" class="tchip ${t.up ? 'up' : ''}" data-k="${esc(k)}"></button>`).join(''); }
-  live.forEach(([k, t], i) => { box.children[i].textContent = t.up ? `${t.h}: done` : `${t.h} ${mmss(leftOf(t))}`; });
-  if (view !== 'recipe' || !$('#left')) return;
-  const s = recipe(cur).steps[step], t = timers[tkey()], left = t ? leftOf(t) : s.min * 60, a = Math.min(left / 60, 59.99) * 6, p = a * Math.PI / 180;
+  let rang = null; for (const k in timers) { const t = timers[k]; if (t.end && !t.up && t.end <= Date.now()) { t.up = true; rang = k; } }
+  const loud = ringing();
+  if (rang) { if (!timers[nb.front]?.up) nb.front = rang; popDown(); keepTimers(); $('#tsay').textContent = 'Time is up: ' + timerNames(timers[rang]).join(', '); }
+  ring(loud.length > 0); stayAwake();
+  const seen = nb.front + '|' + Object.entries(timers).map(([k, t]) => k + !!t.up + !!t.end + t.h + (t.r && recipe(t.r) ? 1 : 0)).join();
+  if (nb.seen !== seen) { nb.seen = seen; drawTimers(); }
+  if (rang) { closeEdit(); pourTimers(true); }
+  const f = timers[nb.front];
+  if (f) { const l = leftOf(f), s = f.up ? (Date.now() - f.end < 6e4 ? 'Time\u2019s up' : `${Math.floor((Date.now() - f.end) / 6e4)} min over`) : mmss(l); tm.querySelectorAll('.tt').forEach(e => { if (e.textContent !== s) e.textContent = s; }); tm.style.setProperty('--p', f.up ? 1 : clamp(0, l / (f.full || l || 1), 1)); tm.classList.toggle('paused', !f.end); }
+  if (view !== 'recipe' || !$('#stepbox')) return;
+  const s = recipe(cur)?.steps[step], t = timers[tkey()]; if (!s) return; const go = $('[data-t=go]'), set = $('[data-t=edit]');
+  if (set) set.textContent = t ? 'Edit' : s.min ? 'Set time' : 'Set a timer';
+  if (go) go.textContent = !t ? `Start ${mmss(s.min * 60)}` : t.up ? 'Time\u2019s up' : t.end ? `${mmss(leftOf(t))} left` : `Paused ${mmss(leftOf(t))}`; if (go) go.hidden = !s.min && !t;
+  if (!$('#left')) return;
+  const left = t ? leftOf(t) : s.min * 60, a = Math.min(left / 60, 59.99) * 6, p = a * Math.PI / 180;
   $('#left').textContent = mmss(left); $('#hand').setAttribute('transform', `rotate(${a} 200 200)`);
   $('#wedge').setAttribute('d', `M200 200L200 100A100 100 0 ${a > 180 ? 1 : 0} 1 ${200 + 100 * Math.sin(p)} ${200 - 100 * Math.cos(p)}Z`);
-  $('[data-t=go]').textContent = !t ? `Start ${mmss(left)}` : t.up ? 'Again' : t.end ? 'Pause' : 'Carry on';
 }
 setInterval(tick, 250);
-$('#timers').addEventListener('click', e => { const k = e.target.dataset.k; if (!k) return; const i = k.lastIndexOf(':'); if (timers[k].up) delete timers[k]; cur = k.slice(0, i); step = +k.slice(i + 1); if (view === 'recipe' && location.hash === '#recipe-' + cur) drawRecipe(); else { keepStep = true; location.hash = 'recipe-' + cur; } setTimeout(() => $('#stepbox')?.scrollIntoView({ block: 'center' }), 50); tick(); });
-let keepStep = false;
+
+/* touching it: tap, swipe sideways, or hold and carry */
+let grip = null, slidAt = 0;
+tm.addEventListener('pointerdown', e => {
+  if (e.button || grip) return; const g = grip = { id: e.pointerId, x: e.clientX, y: e.clientY, mode: '', ox: nb.x ?? innerWidth / 2, oy: nb.y };
+  g.hold = setTimeout(() => { if (grip === g && !g.mode) { g.mode = 'carry'; tm.classList.add('held'); try { navigator.vibrate?.(12); tm.setPointerCapture(g.id); } catch {} } }, 320);
+});
+tm.addEventListener('pointermove', e => {
+  const g = grip; if (!g || e.pointerId !== g.id) return; const dx = e.clientX - g.x, dy = e.clientY - g.y;
+  if (!g.mode) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 9) return; clearTimeout(g.hold);
+    g.mode = Math.abs(dx) > Math.abs(dy) && Object.keys(timers).length > 1 ? 'swipe' : 'carry'; if (g.mode === 'carry') tm.classList.add('held'); try { tm.setPointerCapture(g.id); } catch {}
+  }
+  g.moved ||= Math.hypot(dx, dy) > 4; g.dx = dx;
+  if (g.mode === 'swipe') tm.style.setProperty('--sx', clamp(-70, dx * .7, 70) + 'px'); else if (g.moved) { nb.x = clamp(20, g.ox + dx, innerWidth - 20); nb.y = clamp(0, g.oy + dy, innerHeight - 146); placeTimers(); }
+});
+const ungrip = e => {
+  const g = grip; if (!g || e.pointerId !== g.id) return; grip = null; clearTimeout(g.hold); tm.classList.remove('held'); tm.style.removeProperty('--sx');
+  if (g.moved) slidAt = performance.now();
+  if (g.mode === 'swipe' && e.type === 'pointerup' && Math.abs(g.dx) > 36) turnTimers(g.dx < 0 ? 1 : -1);
+  if (g.mode === 'carry' && nb.x !== null && Math.hypot(nb.x - innerWidth / 2, nb.y) < 56) { nb.x = null; nb.y = 0; placeTimers(); }   // close to home, so it goes home
+};
+tm.addEventListener('pointerup', ungrip); tm.addEventListener('pointercancel', ungrip);
+tm.addEventListener('click', e => {
+  if (performance.now() - slidAt < 80) return; const k = nb.front, t = timers[k]; if (!t) return;
+  if (e.target.closest('#tpill')) { pourTimers(true); if (e.detail === 0) tcard.querySelector('.main').focus(); return; }
+  const d = e.target.closest('[data-tm]')?.dataset.tm; if (!d) return;
+  if (d === 'shut') { pourTimers(false); if (e.detail === 0) tpill.focus(); }
+  else if (d === 'prev' || d === 'next') turnTimers(d === 'next' ? 1 : -1);
+  else if (d === 'pause') { if (t.end) { t.left = leftOf(t); t.end = 0; } else t.end = Date.now() + t.left * 1000; keepTimers(); tick(); }
+  else if (d === 'more') { Object.assign(t, { up: false, full: 60, left: 60, end: Date.now() + 6e4 }); keepTimers(); tick(); if (!ringing().length) pourTimers(false); }
+  else if (d === 'stop') stopTimer(k);
+  else if (d === 'edit') editTimer(k);
+  else if (d === 'new') editTimer(null, { k: 'own:' + Date.now().toString(36), h: '', r: view === 'recipe' ? cur : null, s: null, secs: 300 });
+  else if (d === 'go') { if (!ringing().length) pourTimers(false); cur = t.r; if (t.s != null) step = t.s; if (view === 'recipe' && location.hash === '#recipe-' + cur) drawRecipe(); else { keepStep = true; location.hash = 'recipe-' + cur; } setTimeout(() => $('#stepbox')?.scrollIntoView({ block: 'center' }), 50); }
+});
+tm.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); turnTimers(e.key === 'ArrowRight' ? 1 : -1); } });
+document.addEventListener('pointerdown', e => { if (nb.open && !tm.contains(e.target) && ted.hidden && !ringing().length) pourTimers(false); });
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!ted.hidden) closeEdit(); else if (nb.open && !ringing().length) { pourTimers(false); tpill.focus(); } });
+addEventListener('resize', () => { if (nb.at) pourTimers(nb.open); });
+
+/* setting one: three wheels to scroll, full screen on a phone and a card in the middle on a computer */
+const WH = 54; let editing = null;
+const wheelAt = w => clamp(0, Math.round(w.scrollTop / WH), +w.dataset.max);
+const wheelTo = (w, n, now) => w.scrollTo({ top: clamp(0, n, +w.dataset.max) * WH, behavior: now || calm ? 'instant' : 'smooth' });
+const wheelMark = w => { const n = wheelAt(w); if (w.dataset.now === String(n)) return; w.children[+w.dataset.now + 1]?.classList.remove('on'); w.children[n + 1].classList.add('on'); w.dataset.now = n; w.setAttribute('aria-valuenow', n); };
+const wheelSecs = () => { const [h, m, s] = [...ted.querySelectorAll('.wheel')].map(wheelAt); return h * 3600 + m * 60 + s; };
+const wheelsTo = (secs, now) => { const v = [Math.floor(secs / 3600), Math.floor(secs / 60) % 60, secs % 60]; ted.querySelectorAll('.wheel').forEach((w, i) => wheelTo(w, v[i], now)); };
+function editTimer(k, fresh) {
+  const t = k ? timers[k] : fresh; if (!t) return; editing = { k, fresh, back: document.activeElement }; const own = t.s == null, secs = Math.min(86399, Math.ceil(k ? (t.up ? 60 : leftOf(t)) : fresh.secs));
+  ted.innerHTML = `<form class="tebox" tabindex="-1"><button type="button" class="x" data-te="x" aria-label="Close">&#215;</button><h2 id="tetitle">${k ? 'Edit timer' : 'New timer'}</h2><div class="tewho"><span class="tpic"><img ${from(timerPic(t))} alt=""></span>${own ? `<label><span class="sr">What is it for?</span><input id="tename" maxlength="40" autocomplete="off" placeholder="What is it for?" value="${esc(t.h)}"></label>` : `<span class="ttx"><b>${esc(timerNames(t)[0])}</b><small>${esc(t.h)}</small></span>`}</div>
+  <div class="wheels">${[['hours', 'hr', 23], ['minutes', 'min', 59], ['seconds', 'sec', 59]].map(([n, s, m]) => `<div><div class="wheel" role="spinbutton" tabindex="0" aria-label="${n}" aria-valuemin="0" aria-valuemax="${m}" data-max="${m}"><i></i>${Array.from({ length: m + 1 }, (_, i) => `<span>${String(i).padStart(2, '0')}</span>`).join('')}<i></i></div><small>${s}</small></div>`).join('')}</div>
+  <div class="tequick">${[1, 5, 10, 15, 30, 45].map(m => `<button type="button" data-quick="${m}">${m} min</button>`).join('')}</div>
+  <div class="tebtns"><button class="lime">${k ? 'Save' : 'Start'}</button>${k ? '<button type="button" class="line" data-te="stop">Stop timer</button>' : '<button type="button" class="line" data-te="x">Cancel</button>'}</div></form>`;
+  ted.hidden = false; document.body.classList.add('editing'); wheelsTo(secs, true); ted.querySelectorAll('.wheel').forEach(w => { wheelMark(w); w.addEventListener('scroll', () => wheelMark(w), { passive: true }); }); ted.firstElementChild.focus({ preventScroll: true });
+}
+function closeEdit() { if (ted.hidden) return; ted.hidden = true; ted.innerHTML = ''; document.body.classList.remove('editing'); const b = editing?.back; editing = null; if (b?.isConnected) b.focus({ preventScroll: true }); }
+ted.addEventListener('submit', e => {
+  e.preventDefault(); const secs = wheelSecs(), { k, fresh, back } = editing, name = $('#tename')?.value.trim(); if (!secs) return toast('Scroll to a time first');
+  readySound(); closeEdit(); if (!k) { const { k: nk, secs: _, ...t } = fresh; if (t.s == null) t.h = name || 'Timer'; pourTimers(false); return startTimer(nk, t, secs, back?.isConnected ? back : null); }
+  const t = timers[k]; if (!t) return; if (name) t.h = name; t.end = t.end || t.up ? Date.now() + secs * 1000 : 0; t.up = false; t.full = t.left = secs; keepTimers(); tick();
+});
+ted.addEventListener('click', e => {
+  if (e.target === ted) return closeEdit(); const b = e.target.closest('button'), s = e.target.closest('.wheel span');
+  if (s && performance.now() - slidAt > 80) return wheelTo(s.parentElement, [...s.parentElement.children].indexOf(s) - 1);
+  if (b?.dataset.quick) wheelsTo(b.dataset.quick * 60); else if (b?.dataset.te === 'x') closeEdit(); else if (b?.dataset.te === 'stop') { const k = editing.k; closeEdit(); stopTimer(k); }
+});
+ted.addEventListener('keydown', e => {
+  const w = e.target.closest('.wheel'), by = { ArrowUp: -1, ArrowDown: 1, PageUp: -10, PageDown: 10 }[e.key];
+  if (w && by) { e.preventDefault(); wheelTo(w, wheelAt(w) + by, true); }
+  if (e.key === 'Tab') { const f = [...ted.querySelectorAll('button,input,.wheel')], a = f[0], z = f.at(-1); if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } }
+});
+let turn = null;                                         // a mouse can drag a wheel too
+ted.addEventListener('pointerdown', e => { const w = e.pointerType === 'mouse' && e.target.closest('.wheel'); if (w) turn = { w, y: e.clientY, top: w.scrollTop }; });
+addEventListener('pointermove', e => { if (!turn) return; const d = turn.y - e.clientY; if (Math.abs(d) > 4) turn.on = true; if (turn.on) { turn.w.style.scrollSnapType = 'none'; turn.w.scrollTop = turn.top + d; } });
+addEventListener('pointerup', () => { const t = turn; turn = null; if (!t?.on) return; slidAt = performance.now(); wheelTo(t.w, wheelAt(t.w)); setTimeout(() => { t.w.style.scrollSnapType = ''; }, 350); });
 $('#recipe').addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return; const d = t.dataset, r = recipe(cur);
   if (d.mark) { const m = mark(cur, d.mark); drawRecipe(); if (m[d.mark]) toast(d.mark === 'tried' ? 'Stamped: tried it' : 'On your Want to try list'); $(`[data-mark=${d.mark}]`).focus({ preventScroll: true }); }
@@ -753,12 +936,9 @@ $('#recipe').addEventListener('click', e => {
   else if ('done' in d) { const n = cook(cur, 1); drawRecipe(); toast(n === 1 ? 'Stamped: tried it. Well done.' : `Cooked ${n} times now`); }
   else if ('delrecipe' in d) { if (d.sure) { if (r.merged) split(cur); put('r-' + cur, null); toast(r.name + ' is deleted'); location.hash = 'recipes'; } else { d.sure = 1; t.textContent = 'Really delete it? Tap again'; } }
   else if (d.t) {
-    try { ac ||= new AudioContext(); ac.resume(); } catch {}
-    const s = r.steps[step], k = tkey(); let x = timers[k];
-    if (d.t === 'plus') { if (!x || x.up) x = timers[k] = { h: s.h, left: x ? 0 : s.min * 60 }; if (x.end) x.end += 6e4; else x.left += 60; }
-    else if (!x || x.up) timers[k] = { h: s.h, end: Date.now() + s.min * 6e4 };
-    else if (x.end) { x.left = leftOf(x); x.end = 0; } else { x.end = Date.now() + x.left * 1000; }
-    tick();
+    const s = r.steps[step], k = tkey(), it = { h: s.h, r: cur, s: step };
+    if (d.t === 'edit') { if (timers[k]) editTimer(k); else editTimer(null, { ...it, k, secs: (s.min || 5) * 60 }); }
+    else if (timers[k]) showTimer(k); else startTimer(k, it, s.min * 60, t);
   }
 });
 
@@ -859,7 +1039,7 @@ function pourGo(open) {
 }
 function offerApp() {
   const can = !!installer && !asApp(), b = $('#add [data-getapp]'); if (b) b.hidden = !(can && BB.owner);
-  const show = LIVE && view === 'tray' && PHONE.matches && !asApp() && (can || IOS);
+  const show = LIVE && view === 'tray' && PHONE.matches && !asApp() && (can || IOS) && !Object.keys(timers).length;
   if (show === !ga.hidden) return;
   ga.hidden = !show; clearTimeout(pour.timer); cancelAnimationFrame(pour.raf); pour.raf = 0; if (!show) return;
   ga.querySelector('.lime').hidden = ga.querySelector('b').hidden = !can; ga.querySelector('p').hidden = can;
@@ -970,7 +1150,7 @@ const TOOLS = [
   { name: 'open_recipe', description: 'Open a recipe page by its id', inputSchema: S({ id: str }), execute: ({ id }) => { const r = need(id); aside(); location.hash = 'recipe-' + r.id; return 'Opened ' + r.name; } },
   { name: 'open_page', description: 'Show a page: tray, recipes, cuisines, reels, wall or pantry', inputSchema: S({ page: { type: 'string', enum: ['tray', 'recipes', 'cuisines', 'reels', 'wall', 'pantry'] } }), execute: ({ page }) => { if (!['tray', 'recipes', 'cuisines', 'reels', 'wall', 'pantry'].includes(page)) throw new Error('No such page'); aside(); location.hash = page; return 'Showing ' + page; } },
   { name: 'cook_step', description: 'On an open recipe, go to a step by its number, counted from 1. Returns the step.', inputSchema: S({ step: { type: 'integer' } }), execute: ({ step: n }) => { const r = view === 'recipe' && recipe(cur); if (!r) throw new Error('No recipe is open'); step = clamp(0, Math.round(Number(n)) - 1 || 0, r.steps.length - 1); aside(); drawStep(); drawIng(r); $('#stepbox').scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' }); return `Step ${step + 1}: ${r.steps[step].h}. ${r.steps[step].t}`; } },
-  { name: 'start_timer', description: 'Start the timer of the step that is showing', execute: () => { const x = view === 'recipe' && recipe(cur)?.steps[step]; if (!x?.min) throw new Error('This step has no timer'); timers[tkey()] = { h: x.h, end: Date.now() + x.min * 6e4 }; tick(); return `${x.min} minutes started for ${x.h}`; } },
+  { name: 'start_timer', description: 'Start the timer of the step that is showing', execute: () => { const x = view === 'recipe' && recipe(cur)?.steps[step]; if (!x?.min) throw new Error('This step has no timer'); startTimer(tkey(), { h: x.h, r: cur, s: step }, x.min * 60); return `${x.min} minutes started for ${x.h}`; } },
   { name: 'mark_recipe', description: 'Turn on star, want or tried for a recipe. The star is separate from the other two.', inputSchema: S({ id: str, as: { type: 'string', enum: ['star', 'want', 'tried'] } }), execute: ({ id, as }) => { const r = need(id); if (!['star', 'want', 'tried'].includes(as)) throw new Error('Unknown mark'); if (!marks(r.id)[as]) mark(r.id, as); return r.name + ' marked ' + as; } },
 ];
 const aside = () => { if (live.on) { live.mini = true; drawLive(); } };       // live steps aside when there is something to see
@@ -1211,7 +1391,7 @@ const polaroid = (x, big) => `<span class="pola ${big ? 'big' : ''}" style="--r:
 const reelCard = x => `<button type="button" class="rcard" data-reel="${esc(x.c)}"><i class="pill ${x.st}">${HOLDS[x.st]}</i><span class="pola" style="--r:${tilt(x.c)}deg"><img ${from(x.img)} alt="" loading="lazy" decoding="async"><b>${esc(x.n)}</b><small>@${esc(x.who)}</small></span></button>`;
 function drawReels() {
   const all = reels(), n = k => all.filter(x => x.st === k).length;
-  $('#reels').innerHTML = `<div class="rwrap"><header class="rtop"><h1 class="rough">Reels</h1>${findBox('rfind', rq, 'dish, creator or cuisine', 'Search reels')}</header>
+  $('#reels').innerHTML = `<div class="rwrap"><header class="rtop"><h1 class="rough">Reels</h1>${findBox('rfind', rq, 'dish or creator', 'Search reels')}</header>
     <div class="rbar"><div class="pills" role="group" aria-label="What the reel holds">${[['', 'everything', all.length], ...Object.entries(HOLDS).map(([k, v]) => [k, v.toLowerCase(), n(k)])].filter(x => x[2]).map(([k, v, c]) => `<button type="button" data-hold="${k}" aria-pressed="${rTab === k}">${v} <b>${c}</b></button>`).join('')}</div>
     <div class="rsort">${cuiBtn('reels')}<label>group by <select id="rgroup">${[['cui', 'cuisine'], ['main', 'main ingredient'], ['who', 'creator'], ['', 'nothing, newest first']].map(([k, v]) => `<option value="${k}" ${rGroup === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div></div>
     <div id="rwall"></div></div><button type="button" class="surp" data-surprise>surprise me <span aria-hidden="true">&#10038;</span></button>`;
@@ -1240,7 +1420,7 @@ function oneReel(x) {
 /* every reel behind one recipe, side by side, with what each does its own way */
 function reelsOf(id) {
   const r = recipe(id), many = r.src.length > 1;
-  popUp(`<h2>${many ? `${r.src.length} reels, one dish` : 'The reel'}</h2><p class="lead">${many ? 'The steps follow the first one. What the others do differently sits under the step it belongs to.' : esc(r.name)}</p><div class="rpop">${r.src.map((s, i) => { const c = codeOf(s[2]), mine = (r.alts || []).filter(a => a.src === i), x = { c: c || s[0], img: cover(c) || photo(r) || 'img/tray1.webp' }; return `<div>${polaroid(x)}<b>${esc(s[0])}</b><div class="diff">${!many ? '' : i === 0 ? 'The main version' : mine.length ? mine.map(a => `<button type="button" data-shut data-goalt="${a.step}">${esc(a.h)}</button>`).join('') : 'Same way of cooking, so it only backs this one up'}</div>${reel(s, 'watch this reel', 'rbtn')}</div>`; }).join('')}</div>`, 'cream wide');
+  popUp(`<h2>${many ? `${r.src.length} reels, one dish` : 'The reel'}</h2><p class="lead">${many ? 'The steps follow the first one. What the others do differently sits under the step it belongs to.' : esc(r.name)}</p><div class="rpop ${many ? '' : 'solo'}">${r.src.map((s, i) => { const c = codeOf(s[2]), mine = (r.alts || []).filter(a => a.src === i), x = { c: c || s[0], img: cover(c) || photo(r) || 'img/tray1.webp' }; return `<div>${polaroid(x)}<b title="${esc(s[0])}">${esc(s[0])}</b><div class="diff">${!many ? '' : i === 0 ? 'The main version' : mine.length ? mine.map(a => `<button type="button" data-shut data-goalt="${a.step}">${esc(a.h)}</button>`).join('') : 'Same way of cooking, so it only backs this one up'}</div>${reel(s, many ? '<span>watch<i class="wide"> this reel</i></span>' : 'watch this reel', 'rbtn')}</div>`; }).join('')}</div>`, many ? 'cream wide' : 'cream');
 }
 dlg.addEventListener('click', e => { const g = e.target.closest('[data-goalt]'); if (!g || view !== 'recipe') return; step = +g.dataset.goalt; const r = recipe(cur); drawStep(); drawIng(r); setTimeout(() => $('#stepbox .alt')?.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' }), 60); });
 
@@ -1508,7 +1688,7 @@ h?.snapshot?.(() => ({ tray, step, cur, timers, add: $('#rform') ? [...$('#rform
 function boot(d) {
   if (d?.tray) tray = d.tray.filter(have); else tray = ['egg', 'tomato'].filter(have);
   if (d?.cur) { cur = d.cur; step = d.step || 0; Object.assign(timers, d.timers || {}); }
-  loadTalk(); go(); if (d?.add && view === 'add') d.add.forEach(([i, v]) => { const e = document.getElementById(i); if (e) e.value = v; });
+  wakeTimers(); loadTalk(); go(); if (d?.add && view === 'add') d.add.forEach(([i, v]) => { const e = document.getElementById(i); if (e) e.value = v; });
   requestAnimationFrame(frame);
   const early = () => mapKit().catch(() => {}); if (view !== 'cuisines') setTimeout(() => window.requestIdleCallback ? requestIdleCallback(early, { timeout: 2500 }) : early(), 600);
 }
