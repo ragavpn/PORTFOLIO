@@ -1,0 +1,20 @@
+{
+  "id": "/cooklikeanadultcuziguessyouareone/",
+  "name": "cook like an adult cuz i guess you are one",
+  "short_name": "Cook",
+  "description": "Ragav's cookbook. Share a cooking reel to it and it becomes a recipe.",
+  "start_url": "/cooklikeanadultcuziguessyouareone/",
+  "scope": "/cooklikeanadultcuziguessyouareone/",
+  "display": "standalone",
+  "background_color": "#1b44c8",
+  "theme_color": "#1b44c8",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ],
+  "share_target": {
+    "action": "/cooklikeanadultcuziguessyouareone/",
+    "method": "GET",
+    "params": { "title": "share_title", "text": "share_text", "url": "share_url" }
+  }
+}

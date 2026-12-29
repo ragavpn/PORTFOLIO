@@ -79,8 +79,9 @@ async function connectLive() {
     if (BB.owner) { Object.keys(waiting).forEach(push); if (!was) pull(true); }
     if (was !== BB.owner) { refresh(); drawDock(); }
     if (view === 'signin') drawSeat();
+    if (e && !BB.owner) localStorage.removeItem(SHARED); else if (BB.owner && !was) sendShared();
   };
-  const { data } = await sb.auth.getSession(); await who(data.session);
+  const { data } = await sb.auth.getSession(); await who(data.session); if (!BB.owner) sendShared();
   sb.auth.onAuthStateChange((ev, s) => { if (ev !== 'INITIAL_SESSION') setTimeout(() => who(s), 0); });
   await pull(true); addEventListener('focus', () => pull());
 }
@@ -764,8 +765,8 @@ $('#recipe').addEventListener('click', e => {
 /* ================= adding your own ================= */
 let draftPhoto = null;
 function drawAdd() {
-  if ($('#rform')) return void drawReelJobs();
-  $('#add').innerHTML = `<div class="wrap"><header class="top"><h1 class="rough">Add yours</h1></header>${LIVE ? `<section class="sheet reelbox"><div class="field wide"><label for="reelurl">From a reel</label><div class="reelrow"><input id="reelurl" inputmode="url" autocomplete="off" placeholder="Paste an Instagram reel link" ${BB.owner ? '' : 'disabled'}><button type="button" class="lime" data-reelgo>Make the recipe</button></div><small>I fetch the reel, write the recipe from its caption in my own words and pick a frame for each step. Your Brave picture script adds the dish picture after.</small></div><div id="reeljobs"></div></section>` : ''}<form id="rform" class="sheet">
+  if ($('#rform')) { if (LIVE) offerApp(); return void drawReelJobs(); }
+  $('#add').innerHTML = `<div class="wrap"><header class="top"><h1 class="rough">Add yours</h1></header>${LIVE ? `<section class="sheet reelbox"><div class="field wide"><label for="reelurl">From a reel</label><div class="reelrow"><input id="reelurl" inputmode="url" autocomplete="off" placeholder="Paste an Instagram reel link" ${BB.owner ? '' : 'disabled'}><button type="button" class="lime" data-reelgo>Make the recipe</button></div><small>I fetch the reel, write the recipe from its caption in my own words and pick a frame for each step. Your Brave picture script adds the dish picture after.</small><button type="button" class="line" data-getapp hidden style="margin-top:10px">Install the app</button></div><div id="reeljobs"></div></section>` : ''}<form id="rform" class="sheet">
   ${caps.think ? `<div class="field wide"><label for="dump">Just tell me how you make it</label><textarea id="dump" rows="4" placeholder="So first I fry an onion, then two cups of rice go in..."></textarea><div class="btns" style="margin-top:10px">${caps.hear ? `<button type="button" class="line mic" data-dictate="dump">${MIC} Say it</button>` : ''}<button type="button" class="lime" data-tidy>Turn it into a recipe</button><span id="tidymsg" role="status"></span></div></div>` : ''}
   <div class="field wide"><label for="rname">Name of the dish</label><input id="rname" maxlength="50" autocomplete="off"></div>
   <div class="wide three"><div class="field"><label for="rtime">Minutes</label><input id="rtime" type="number" inputmode="numeric" min="1" max="1440"></div><div class="field"><label for="rserves">Serves</label><input id="rserves" type="number" inputmode="numeric" min="1" max="50"></div><div class="field"><label for="rcui">Cuisine</label><input id="rcui" list="cuis" maxlength="30"><datalist id="cuis">${[...new Set(recipes().map(r => r.cui))].map(c => `<option value="${esc(c)}">`).join('')}</datalist></div></div>
@@ -774,7 +775,7 @@ function drawAdd() {
   <div class="field wide"><label for="rreel">Reel it came from, if there is one</label><input id="rreel" inputmode="url" autocomplete="off" placeholder="https://www.instagram.com/reel/..."></div>
   ${caps.keep ? `<div class="field wide"><span class="lab">Your photo</span><label class="line" for="rphoto" style="display:inline-flex;font-size:18px">${CAM} Choose a photo</label><input type="file" id="rphoto" accept="image/*" class="sr"><img class="thumb" id="rthumb" alt="Your photo" hidden><small>It is cropped and printed in the same poster colours as the rest.</small></div>` : ''}
   <div class="wide btns"><button class="lime pop">Add this recipe</button><span id="rmsg" role="alert"></span></div></form></div>`;
-  drawReelJobs();
+  if (LIVE) offerApp(); drawReelJobs();
 }
 /* ---- reels pasted on the Add page: the Supabase function "reel" and the private GitHub worker do the work ---- */
 let reelTick = 0;
@@ -802,6 +803,33 @@ async function reelGo(body, msg) {
   else if (msg) toast(r.why === 'no_github_token' ? 'Saved. It starts once the GitHub key is in Supabase' : msg);
   drawReelJobs(); return r;
 }
+/* ---- reels shared from Instagram's own Share menu, when the cookbook is installed as an app on the phone. The link goes
+   down the same road as one pasted on the Add page. If nobody is signed in yet, it waits here until the cook is. ---- */
+const SHARED = KEY + '-shared';
+function catchShare() {
+  const q = new URLSearchParams(location.search), said = ['share_url', 'share_text', 'share_title'].map(k => q.get(k)).filter(Boolean).join(' ');
+  if (!['share_url', 'share_text', 'share_title'].some(k => q.has(k))) return;
+  const link = said.match(/https?:\/\/(?:www\.)?instagram\.com\/[^\s"'<>]+/i)?.[0];
+  if (LIVE && link) try { localStorage.setItem(SHARED, JSON.stringify({ url: link, at: Date.now() })); } catch {}
+  history.replaceState(null, '', location.pathname + '#add');   // so a refresh never sends it twice
+  if (!link) setTimeout(() => toast('No Instagram link came with that'), 400);
+}
+let sharing = false;
+async function sendShared() {
+  if (!LIVE || sharing) return;
+  let s = null; try { s = JSON.parse(localStorage.getItem(SHARED)); } catch {}
+  if (!s?.url) return;
+  if (Date.now() - s.at > 864e5) { localStorage.removeItem(SHARED); return; }
+  if (!BB.owner) { if (location.hash !== '#signin') location.hash = 'signin'; toast('Sign in and your reel goes straight in'); return; }
+  sharing = true; localStorage.removeItem(SHARED);
+  if (location.hash !== '#add') { location.hash = 'add'; await new Promise(y => setTimeout(y, 60)); }
+  try { const r = await reelGo({ action: 'start', url: s.url }, 'Got your reel. This takes two or three minutes'); if (r.error && $('#reelurl')) $('#reelurl').value = s.url; } finally { sharing = false; }
+}
+/* Chrome offers to install the cookbook. Only the cook is asked, on the Add page. */
+let installer = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; offerApp(); });
+addEventListener('appinstalled', () => { installer = null; offerApp(); toast('Installed. Now share a reel to it from Instagram'); });
+function offerApp() { const b = $('[data-getapp]'); if (b) b.hidden = !(installer && BB.owner); }
 const minutes = t => { const m = t.match(/(\d+)(?:\s*(?:-|to)\s*\d+)?\s*(hours?|hrs?|h\b|minutes?|mins?|m\b)/i); return m ? Math.min(600, +m[1] * (/^h/i.test(m[2]) ? 60 : 1)) : 0; };
 function parseIng(line) {
   const m = line.match(/^((?:about |a |an |one |two |three |half |\d|[¼½¾⅓⅔])[\d\s./¼½¾⅓⅔-]*(?:(?:kg|g|ml|l|tsp|tbsp|teaspoons?|tablespoons?|cups?|cloves?|tins?|cans?|pinch|handful|bunch|slices?)\b)?(?: of)?)\s*(.+)$/i);
@@ -824,6 +852,7 @@ $('#add').addEventListener('change', async e => { if (e.target.id !== 'rphoto' |
 $('#add').addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
   const d = t.dataset;
+  if ('getapp' in d) { const p = installer; installer = null; p?.prompt(); offerApp(); return; }
   if ('reelgo' in d) { const u = $('#reelurl'); if (u?.value.trim()) reelGo({ action: 'start', url: u.value.trim() }, 'On it. This takes two or three minutes').then(r => { if (!r.error) u.value = ''; }); else u?.focus(); return; }
   if (d.reelmethod) { const x = document.querySelector(`[data-reeltext="${d.reelmethod}"]`); reelGo({ action: 'method', job: d.reelmethod, text: x?.value || '' }, 'Writing it now'); return; }
   if (d.reelretry) { reelGo({ action: 'retry', job: d.reelretry }, 'Trying again'); return; }
@@ -1438,6 +1467,7 @@ function boot(d) {
   requestAnimationFrame(frame);
   const early = () => mapKit().catch(() => {}); if (view !== 'cuisines') setTimeout(() => window.requestIdleCallback ? requestIdleCallback(early, { timeout: 2500 }) : early(), 600);
 }
+catchShare();
 if (h?.ready) h.ready(d => boot(d || {})); else boot(h?.data || {});
 document.fonts?.ready.then(() => view === 'tray' && !whip && !holding && drawHome());
 connect().catch(() => {});
