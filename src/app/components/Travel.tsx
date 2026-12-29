@@ -226,6 +226,13 @@ function TravelInner({ compact }: { compact: boolean }) {
       mouse.current.y = (e.clientY / window.innerHeight - 0.5) * 2;
     };
     window.addEventListener("mousemove", handleMouse);
+    // Tablets get this desktop canvas too: a finger on the screen steers the stack like the cursor
+    const handleTouch = (e: TouchEvent) => {
+      const t = e.touches[0];
+      if (t) handleMouse({ clientX: t.clientX, clientY: t.clientY } as MouseEvent);
+    };
+    window.addEventListener("touchstart", handleTouch, { passive: true });
+    window.addEventListener("touchmove", handleTouch, { passive: true });
 
     // Dynamic speeds for all 16 items
     const lerpSpeeds = polaroids.map((_, i) => Math.max(0.015, 0.08 - (i * 0.004)));
@@ -255,6 +262,8 @@ function TravelInner({ compact }: { compact: boolean }) {
 
     return () => {
       window.removeEventListener("mousemove", handleMouse);
+      window.removeEventListener("touchstart", handleTouch);
+      window.removeEventListener("touchmove", handleTouch);
       cancelAnimationFrame(rafParallax.current);
       io.disconnect();
     };
