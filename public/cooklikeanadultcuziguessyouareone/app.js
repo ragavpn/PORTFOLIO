@@ -834,13 +834,13 @@ const asApp = () => matchMedia('(display-mode:standalone)').matches || navigator
 const pour = { open: false, shown: false, raf: 0, last: 0, timer: 0, at: null, v: null };
 function pourTo() {                                      // where the shape's four edges and its trailing drop should end up
   const w = innerWidth, top = 14 + (parseFloat(getComputedStyle(ga).paddingTop) || 0);
-  if (!pour.open) return { l: w - 116, r: w - 70, t: top, b: top + 46, x: w - 93, y: top + 23 };
-  const c = clamp(216, w - 128, 252), l = (w - c) / 2; return { l, r: l + c, t: top, b: top + 98, x: w / 2, y: top + 49 };
+  if (!pour.open) return { l: w - 104, r: w - 70, t: top + 6, b: top + 40, x: w - 87, y: top + 23 };
+  const c = installer ? 178 : 196, l = (w - c) / 2; return { l, r: l + c, t: top + 1, b: top + 45, x: w / 2, y: top + 23 };
 }
 function pourDraw() {
   const p = pour.at, wd = Math.max(8, p.r - p.l), ht = Math.max(8, p.b - p.t), s = ga.querySelector('.blob').style;
-  s.transform = `translate(${p.l}px,${p.t}px)`; s.width = wd + 'px'; s.height = ht + 'px'; s.borderRadius = Math.min(ht / 2, 23) + 'px';
-  ga.querySelector('.drop').style.transform = `translate(${p.x - 17}px,${p.y - 17}px)`;
+  s.transform = `translate(${p.l}px,${p.t}px)`; s.width = wd + 'px'; s.height = ht + 'px'; s.borderRadius = Math.min(ht / 2, 22) + 'px';
+  ga.querySelector('.drop').style.transform = `translate(${p.x - 12}px,${p.y - 12}px)`;
 }
 function pourStep(now) {
   const dt = Math.min(.032, (now - pour.last) / 1000 || .016), to = pourTo(), p = pour.at, v = pour.v; pour.last = now; let busy = false;
@@ -862,7 +862,7 @@ function offerApp() {
   const show = LIVE && view === 'tray' && PHONE.matches && !asApp() && (can || IOS);
   if (show === !ga.hidden) return;
   ga.hidden = !show; clearTimeout(pour.timer); cancelAnimationFrame(pour.raf); pour.raf = 0; if (!show) return;
-  ga.querySelector('.lime').hidden = !can; ga.querySelector('p').hidden = can;
+  ga.querySelector('.lime').hidden = ga.querySelector('b').hidden = !can; ga.querySelector('p').hidden = can;
   const first = !pour.shown; pour.shown = true; pour.open = first;
   const to = pourTo(); pour.v = { l: 0, r: 0, t: 0, b: 0, x: 0, y: 0 };
   pour.at = first && !calm ? { l: innerWidth / 2 - 20, r: innerWidth / 2 + 20, t: -70, b: -30, x: innerWidth / 2, y: -60 } : to;
