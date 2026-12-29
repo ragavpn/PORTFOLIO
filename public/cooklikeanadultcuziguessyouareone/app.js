@@ -238,7 +238,7 @@ const allUsed = m => !m.length || !m[0].left.length;
 const leaves = m => m.left.length ? 'Leaves out ' + andList(m.left).toLowerCase() + (m.out ? `. ${needs(m.r)}` : '') : needs(m.r);
 function similar(r) {
   const mine = new Set(r.ing.map(i => i[0]));
-  return recipes().filter(o => o.id !== r.id).map(o => { const h = o.ing.filter(i => mine.has(i[0])).length; return [h / (mine.size + o.ing.length - h) + (o.cui === r.cui ? .15 : 0), o]; }).sort((a, b) => b[0] - a[0]).slice(0, 3).map(x => x[1]);
+  return recipes().filter(o => o.id !== r.id).map(o => { const h = o.ing.filter(i => mine.has(i[0])).length; return [h / (mine.size + o.ing.length - h) + (o.cui === r.cui ? .15 : 0), o]; }).sort((a, b) => b[0] - a[0]).slice(0, 4).map(x => x[1]);
 }
 /* the red tray, seven wells: middle, then clockwise from the top */
 const WELL = [[0, 0]]; for (let k = 0; k < 6; k++) { const a = (90 - 60 * k) * Math.PI / 180; WELL.push([.575 * Math.cos(a), -.575 * Math.sin(a)]); }
@@ -485,21 +485,39 @@ function drawPantry(dropId) {
   const s = innerHeight / 900, by = {}; stock().forEach(i => (by[info(i).c] ||= []).push(i));
   const size = i => { const j = info(i).jar; return j ? [j[1] * .86, j[2] * .86] : [112, 112]; };
   // an aisle with nothing in it keeps a spot open, except the two that many kitchens never need
-  const rows = [AISLES.slice(0, 5), AISLES.slice(5)].map(r => r.map(([c, n]) => ({ c, n, ids: by[c] || [] })).filter(x => x.ids.length || !['meat', 'other'].includes(x.c)));
-  const long = r => r.reduce((a, x) => a + Math.max(180, x.ids.reduce((b, i) => b + Math.max(size(i)[0], info(i).n.length * 8 + 26) + 14, 0)) + 46, 0);
+  // a shelf shows a handful, what goes off first in front; the rest waits in the drawer behind its board
+  const front = ids => { const l = inOrder(ids); if (dropId && l.includes(dropId)) l.unshift(...l.splice(l.indexOf(dropId), 1)); return l.length > 5 ? l.slice(0, 4) : l; };
+  const rows = [AISLES.slice(0, 5), AISLES.slice(5)].map(r => r.map(([c, n]) => ({ c, n, all: (by[c] || []).length, ids: front(by[c] || []) })).filter(x => x.ids.length || !['meat', 'other'].includes(x.c)));
+  const long = r => r.reduce((a, x) => a + Math.max(180, x.ids.reduce((b, i) => b + Math.max(size(i)[0], info(i).n.length * 8 + 26) + 14, x.all > x.ids.length ? 126 : 0)) + 46, 0);
   const W = Math.max(innerWidth / s, 1150, Math.max(...rows.map(long)) / .86);
   const thing = i => { const f = info(i), [w, h] = size(i); return `<button type="button" class="jar ${f.jar ? '' : 'bowlup'} ${i === dropId ? 'drop' : ''}" data-jar="${esc(i)}" aria-label="${esc(f.n)}${daysLeft(i) === null ? '' : ', ' + inDays(daysLeft(i)) + (daysLeft(i) > 0 ? ' left' : '')}" style="width:${w}px;height:${h}px;--b:${w}px">${f.jar ? `<img src="img/${f.jar[0]}.webp" alt="">` : pic(f)}<span class="strip">${esc(f.n)}</span>${tag(i)}</button>`; };
   const c = $('#cup'); c.style.cssText = `width:${W}px;height:900px;transform:scale(${s})`; c.style.perspectiveOrigin = '50% 44%';
   $('#cupscroll').firstElementChild.style.marginRight = `${W * s - W}px`;
-  const shelves = `<img src="img/in1.jpg" alt="" decoding="sync">${rows.map((r, k) => `<div class="shelf" data-y="${[299, 590][k]}" style="bottom:${900 - [299, 590][k]}px;height:0;--lh:${[176, 206][k]}px">${r.map(x => `<section class="aisle" data-aisle="${x.c}" aria-label="${esc(x.n)}">${x.ids.map(thing).join('') || `<button type="button" class="gap" data-stock="${x.c}" aria-label="Add to ${esc(x.n.toLowerCase())}">+</button>`}<h2>${esc(x.n)}</h2><i class="beam"></i><i class="lamp"></i></section>`).join('')}</div>`).join('')}<div class="dim"></div>`;
+  const shelves = `<img src="img/in1.jpg" alt="" decoding="sync">${rows.map((r, k) => `<div class="shelf" data-y="${[299, 590][k]}" style="bottom:${900 - [299, 590][k]}px;height:0;--lh:${[176, 206][k]}px">${r.map(x => `<section class="aisle" data-aisle="${x.c}" aria-label="${esc(x.n)}">${x.ids.map(thing).join('') || `<button type="button" class="gap" data-stock="${x.c}" aria-label="Add to ${esc(x.n.toLowerCase())}">+</button>`}${x.all > x.ids.length ? `<button type="button" class="jar more" data-drawer="${x.c}" aria-label="See all ${x.all} in ${esc(x.n.toLowerCase())}"><b>+${x.all - x.ids.length}</b><span class="strip">See all</span></button>` : ''}<h2><button type="button" data-drawer="${x.c}">${esc(x.n)}${ARR('M5 9l7 7 7-7')}</button></h2><i class="beam"></i><i class="lamp"></i></section>`).join('')}</div>`).join('')}<div class="dim"></div>`;
   if (c.firstChild) { $('.inside').innerHTML = shelves; }
   else c.innerHTML = `<div class="cam"><div class="case"></div><div class="inside">${shelves}</div><div class="dk"></div>${['l', 'r'].map(d => `<div class="leaf ${d}"><div class="back"></div><button type="button" class="front" data-doors aria-label="Open the pantry doors"><img src="img/d1${d.toUpperCase()}.jpg" alt="" decoding="sync"><b class="rough">${d === 'l' ? 'Pan' : 'try'}</b></button></div>`).join('')}</div>`;
-  L.cupW = W * s; drawPantryUi(); light(spot);
+  L.cupW = W * s; drawPantryUi(); light(spot); if (inDrawer) drawDrawer();
 }
+const inOrder = ids => [...ids].sort((a, b) => (daysLeft(a) ?? 1e6) - (daysLeft(b) ?? 1e6) || !!info(a).letter - !!info(b).letter || info(a).n.localeCompare(info(b).n));
+/* one shelf pulled out like a drawer: everything on it, however much that is */
+let inDrawer = null, drawerFrom = null;
+const shelfOf = c => inOrder(stock().filter(i => info(i).c === c));
+function drawDrawer() {
+  const ids = shelfOf(inDrawer), n = AISLE[inDrawer], at = $('#drawer .floor')?.scrollTop || 0;
+  $('#drawer').innerHTML = `<div class="dwr" role="dialog" aria-modal="true" aria-label="${esc(n)}"><div class="floor">${ids.map(i => { const f = info(i); return `<button type="button" data-jar="${esc(i)}">${pic(f)}${tag(i)}<span class="strip">${esc(f.n)}</span></button>`; }).join('')}<button type="button" class="plus" data-stock="${inDrawer}"><i>+</i><span class="strip">Add</span></button></div><button type="button" class="lip" data-shutdrawer aria-label="Close the drawer"><b>${esc(n)} <small>${ids.length}</small></b><i class="pull"></i></button></div><button type="button" class="dx" data-shutdrawer aria-label="Close">&#215;</button>`;
+  $('#drawer .floor').scrollTop = at;
+}
+const behind = off => ['#pantry', '#dock', '#me'].forEach(x => { $(x).inert = off; });
+function openDrawer(c) { drawerFrom = document.activeElement; inDrawer = c; drawDrawer(); const d = $('#drawer'); d.hidden = false; d.classList.remove('in'); void d.offsetWidth; d.classList.add('in'); behind(true); d.querySelector('.dx').focus({ preventScroll: true }); }
+function closeDrawer() { if (!inDrawer) return; const c = inDrawer; inDrawer = null; $('#drawer').hidden = true; behind(false); (drawerFrom?.isConnected ? drawerFrom : $(`.aisle [data-drawer=${c}]`))?.focus({ preventScroll: true }); }
+$('#drawer').addEventListener('click', e => {
+  if (e.target.id === 'drawer') return closeDrawer(); const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.jar) jarPanel(t.dataset.jar); else if (t.dataset.stock) stockPanel('', t.dataset.stock); else closeDrawer();
+});
 const andList = ids => ids.map(i => info(i).n).join(', ').replace(/, ([^,]*)$/, ' and $1');
 function drawPantryUi() {
   const was = $('#pantryui .aisles'), at = was?.scrollLeft || 0;
-  $('#pantryui').innerHTML = `<div class="rail2"></div><nav class="aisles" aria-label="Aisles">${AISLES.filter(([c]) => document.querySelector(`.aisle[data-aisle=${c}]`)).map(([c, n], i) => { const its = [...document.querySelectorAll(`.aisle[data-aisle=${c}] .jar[data-jar]`)].map(b => b.dataset.jar), face = its.find(x => xs.has('b_' + x) || !info(x).letter); return `<button type="button" class="hung h${i % 5}" data-go="${c}" style="--i:${i}">${face ? pic(info(face)) : ''}<span><b>${esc(n)}</b><small>${its.length || 'none'} in stock</small></span></button>`; }).join('')}</nav>`
+  $('#pantryui').innerHTML = `<div class="rail2"></div><nav class="aisles" aria-label="Aisles">${AISLES.filter(([c]) => document.querySelector(`.aisle[data-aisle=${c}]`)).map(([c, n], i) => { const its = shelfOf(c), face = its.find(x => xs.has('b_' + x) || !info(x).letter); return `<button type="button" class="hung h${i % 5}" data-go="${c}" style="--i:${i}">${face ? pic(info(face)) : ''}<span><b>${esc(n)}</b><small>${its.length || 'none'} in stock</small></span></button>`; }).join('')}</nav>`
     + `<div class="close">${caps.see ? `<button type="button" class="dark" data-photos>${CAM}<span>Add by photo</span></button>` : ''}<button type="button" class="dark" data-stock>+ Add</button></div>`;
   const now = $('#pantryui .aisles'), look = n => n.innerHTML.replace(/ aria-pressed="\w+"/g, ''); if (was && look(was) === look(now)) now.replaceWith(was); (was?.isConnected ? was : now).scrollLeft = at;
   $('#pantryui').classList.toggle('off', !opened); if (spot) document.querySelector(`[data-go=${spot}]`)?.setAttribute('aria-pressed', true);
@@ -552,11 +570,12 @@ function swing(open) {
   }
   if (calm) anims.forEach(a => a.finish());
 }
-function resetPantry() { light(null); anims.forEach(a => a.cancel()); anims = []; opened = false; visit++; $('#cupscroll').classList.remove('open'); }
+function resetPantry() { closeDrawer(); light(null); anims.forEach(a => a.cancel()); anims = []; opened = false; visit++; $('#cupscroll').classList.remove('open'); }
 $('#pantry').addEventListener('click', e => {
   if (e.target.closest('.dim')) return light(null);
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.go) goAisle(t.dataset.go); else if ('photos' in t.dataset) photoPanel(); else if ('stock' in t.dataset) stockPanel('', t.dataset.stock);
+  else if (t.dataset.drawer) openDrawer(t.dataset.drawer);
   else if (t.dataset.jar) jarPanel(t.dataset.jar);
 });
 
@@ -571,7 +590,7 @@ function panel(html, onClose) {
 function shut() { if ($('#panel').hidden) return; closing?.(); closing = null; $('#panel').hidden = $('#veil').hidden = true; if (back?.isConnected) back.focus({ preventScroll: true }); }
 $('#veil').addEventListener('click', shut);
 addEventListener('keydown', e => {
-  if ($('#panel').hidden) { if (e.key === 'Escape' && spot) light(null); return; }
+  if ($('#panel').hidden) { if (e.key === 'Escape' && !dlg.open) { if (inDrawer) closeDrawer(); else if (spot) light(null); } return; }
   if (e.key === 'Escape') shut();
   if (e.key === 'Tab') { const f = [...$('#panel').querySelectorAll('button:not(:disabled),input,textarea,a')].filter(x => x.offsetParent); const a = f[0], z = f.at(-1); if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } }
 });
@@ -638,7 +657,7 @@ function drawRecipes() {
   const all = recipes(), rush = rescues().length;
   const count = { star: 0, want: 0, tried: 0 }; all.forEach(r => { const m = marks(r.id); for (const k in count) if (m[k]) count[k]++; });
   const tabs = [['all', 'All'], ['star', 'Starred', count.star], ['want', 'Want to try', count.want], ['tried', 'Tried it', count.tried], ['soon', 'Use it up', rush]];
-  $('#recipes').innerHTML = `<div class="wrap"><header class="top"><h1 class="rough">Recipes</h1>${findBox('find', query, 'Dish, cuisine or ingredient', 'Search recipes')}</header><div class="tabs" role="group" aria-label="Show">${tabs.map(([k, n, c]) => `<button type="button" class="tab" data-tab="${esc(k)}" aria-pressed="${tab === k}">${esc(n)}${c ? `<b class="cnt" aria-label="${c} recipe${c === 1 ? '' : 's'}">${c}</b>` : ''}</button>`).join('')}</div><div class="under">${cuiBtn('recipes')}${tab === 'tried' && count.tried > 1 ? `<button type="button" class="tab2" data-order>${most ? 'Most cooked first' : 'Least cooked first'} <span aria-hidden="true">${most ? '&#8595;' : '&#8593;'}</span></button>` : ''}${picking ? '' : '<button type="button" class="tab2" data-mergeon>Merge dishes</button>'}</div><div id="rcards"></div></div>${tab === 'all' && !picking ? '<button type="button" class="surp" data-surprise>surprise me <span aria-hidden="true">&#10038;</span></button>' : ''}`;
+  $('#recipes').innerHTML = `<div class="wrap"><header class="top"><h1 class="rough">Recipes</h1>${findBox('find', query, 'Dish, cuisine or ingredient', 'Search recipes')}</header><div class="fbar"><div class="tabs" role="group" aria-label="Show">${tabs.map(([k, n, c]) => `<button type="button" class="tab" data-tab="${esc(k)}" aria-pressed="${tab === k}">${esc(n)}${c ? `<b class="cnt" aria-label="${c} recipe${c === 1 ? '' : 's'}">${c}</b>` : ''}</button>`).join('')}</div><div class="under">${cuiBtn('recipes')}${tab === 'tried' && count.tried > 1 ? `<button type="button" class="tab2" data-order>${most ? 'Most cooked first' : 'Least cooked first'} <span aria-hidden="true">${most ? '&#8595;' : '&#8593;'}</span></button>` : ''}${picking ? '' : '<button type="button" class="tab2" data-mergeon>Merge dishes</button>'}</div></div><div id="rcards"></div></div>${tab === 'all' && !picking ? '<button type="button" class="surp" data-surprise>surprise me <span aria-hidden="true">&#10038;</span></button>' : ''}`;
   drawWall(); drawPickBar();
 }
 function drawWall() {
@@ -659,20 +678,37 @@ $('#recipes').addEventListener('click', e => { const t = e.target.closest('butto
 
 /* ================= one recipe ================= */
 let cur = null, step = 0;
-function drawRecipe() {
+/* puts new html in place by changing only what differs, so nothing that is already there starts its animation again */
+function patch(el, html) { const t = document.createElement('template'); t.innerHTML = html; settle(el, t.content); }
+function settle(a, b) {
+  const was = [...a.childNodes], want = [...b.childNodes];
+  want.forEach((n, i) => {
+    const o = was[i]; if (!o) return a.append(n);
+    if (o.nodeName !== n.nodeName) return o.replaceWith(n);
+    if (n.nodeType !== 1) { if (o.data !== n.data) o.data = n.data; return; }
+    [...o.attributes].forEach(x => { if (!n.hasAttribute(x.name)) o.removeAttribute(x.name); });
+    [...n.attributes].forEach(x => { if (o.getAttribute(x.name) !== x.value) o.setAttribute(x.name, x.value); });
+    settle(o, n);
+  });
+  was.slice(want.length).forEach(n => n.remove());
+}
+function drawRecipe(fresh) {
   const r = recipe(cur); if (!r) { if (!LIVE || pulledOnce) location.hash = 'recipes'; return; }   // a recipe only the database has yet: wait for the first pull
   step = clamp(0, step, r.steps.length - 1);
   const m = marks(r.id), ph = photo(r), phone = innerWidth <= 820, D = phone ? Math.min(innerWidth * .98, 480) : Math.min(innerWidth * .47, innerHeight * .9, 780), t = r.title || [r.name];
   const tw = phone ? Math.min(560, innerWidth * .96 - 32) - 44 : Math.min(700, innerWidth * .54) * .86;
-  $('#recipe').innerHTML = `<section class="hero"><div class="left"><div class="torn"><h1 class="rough" style="${fit(t, 172, tw)}">${t.map(esc).join('<br>')}</h1><button type="button" class="star big" data-star="${esc(r.id)}" aria-pressed="${!!m.star}" aria-label="Star ${esc(r.name)}">${STAR}</button></div><div class="meta"><div class="sign"><small>${esc(r.note || `Serves ${r.serves}`)}</small><strong style="font-size:${phone ? 30 : 40}px">${r.time} minutes</strong><small>${esc(needs(r))}</small></div>${r.src?.length ? `<button type="button" class="peek" data-watch="${esc(r.id)}">${r.src.map(x => ({ c: codeOf(x[2]) || x[0], img: cover(codeOf(x[2])) || photo(r) })).filter(x => x.img).slice(0, 3).map(x => polaroid(x, 'mini')).join('')}<span class="strip">${r.src.length === 1 ? 'From 1 reel' : `${r.src.length} reels, one recipe`}</span></button>` : ''}</div>
+  const page = $('#recipe'), same = !fresh && page.dataset.of === r.id && page.firstChild; page.dataset.of = r.id;
+  const html = `<section class="hero"><div class="left"><div class="torn"><h1 class="rough" style="${fit(t, 172, tw)}">${t.map(esc).join('<br>')}</h1><button type="button" class="star big" data-star="${esc(r.id)}" aria-pressed="${!!m.star}" aria-label="Star ${esc(r.name)}">${STAR}</button></div><div class="meta"><div class="sign"><small>${esc(r.note || `Serves ${r.serves}`)}</small><strong style="font-size:${phone ? 30 : 40}px">${r.time} minutes</strong><small>${esc(needs(r))}</small></div>${r.src?.length ? `<button type="button" class="peek" data-watch="${esc(r.id)}">${r.src.map(x => ({ c: codeOf(x[2]) || x[0], img: cover(codeOf(x[2])) || photo(r) })).filter(x => x.img).slice(0, 3).map(x => polaroid(x, 'mini')).join('')}<span class="strip">${r.src.length === 1 ? 'From 1 reel' : `${r.src.length} reels, one recipe`}</span></button>` : ''}</div>
     <div class="keep"><button type="button" data-mark="want" aria-pressed="${!!m.want}">Want to try</button><button type="button" data-mark="tried" aria-pressed="${!!m.tried}">Tried it</button></div>${m.tried ? `<p class="times"><b>Cooked ${cooked(r.id) === 1 ? 'once' : cooked(r.id) === 2 ? 'twice' : cooked(r.id) + ' times'}</b><button type="button" data-cook="-1" aria-label="Take one off">&#8722;</button><button type="button" data-cook="1" aria-label="Add one">+</button></p>` : ''}</div>
     <div class="dishpic" style="--m:${D}px">${ph ? `<img src="${esc(ph)}" alt="${esc(r.name)}" class="${r.asset ? 'own' : ''}">` : mise(r, D)}</div></section>
-  <div class="beltwrap"><section class="ingbelt" aria-label="Ingredients"></section>${fixable(r).length ? '<button type="button" class="diybtn" data-diyall>Missing ingredients? DIY some instead</button>' : ''}</div>
-  <section class="method"><div id="stepbox"></div>
+  <div class="beltwrap${same && $('.beltwrap')?.classList.contains('seen') ? ' seen' : ''}"><section class="ingbelt" aria-label="Ingredients">${ingHtml(r)}</section>${fixable(r).length ? '<button type="button" class="diybtn" data-diyall>Missing ingredients? DIY some instead</button>' : ''}</div>
+  <section class="method"><div id="stepbox">${stepHtml(r)}</div>
   <div class="simi" id="simi"><button type="button" class="lime snapb" data-towall>${CAM} Add it to wall</button><h2>Find similar dishes</h2><div class="cards">${similar(r).map(card).join('')}</div>${r.merged ? `<button type="button" class="lnk" data-split style="margin:24px 24px 0 0">Split the merged recipes again</button>` : ''}${r.own ? `<div class="delrow"><button type="button" class="redb" data-delrecipe>Delete recipe</button></div>` : ''}</div></section>`;
-  drawIng(r); drawStep(); beltSeen.disconnect(); beltSeen.observe($('.beltwrap'));
+  if (same) patch(page, html); else page.innerHTML = html;
+  tick(); beltSeen.disconnect(); if (!$('.beltwrap').classList.contains('seen')) beltSeen.observe($('.beltwrap'));
 }
-function drawIng(r) { const use = r.steps[step].use || []; $('.ingbelt').innerHTML = r.ing.map(([i, q, n]) => { const f = info(i, n), g = got(i); return `<div class="${g ? '' : 'lack'} ${use.includes(i) ? 'now' : ''}">${g ? pic(f) : pic(f).replace(/<\/span>$/, '<i class="pill just gone">Missing</i></span>')}<span class="strip">${esc(n || f.n)}</span><small>${amount(q)}</small></div>`; }).join(''); }
+const drawIng = r => patch($('.ingbelt'), ingHtml(r));
+function ingHtml(r) { const use = r.steps[step].use || []; return r.ing.map(([i, q, n]) => { const f = info(i, n), g = got(i); return `<div class="${g ? '' : 'lack'} ${use.includes(i) ? 'now' : ''}">${g ? pic(f) : pic(f).replace(/<\/span>$/, '<i class="pill just gone">Missing</i></span>')}<span class="strip">${esc(n || f.n)}</span><small>${amount(q)}</small></div>`; }).join(''); }
 /* which pantry things a swap names, so it can say whether you have them */
 let swapIdx = null;
 function swapNames() {
@@ -707,13 +743,13 @@ document.addEventListener('click', e => {
   popUp(`<div class="lookpic asis"><div class="pol"><i><img ${from(u)} alt="${esc(s.h)}, from the reel"></i><em>${step + 1}. ${esc(s.h)}</em></div><p>${by ? `From ${esc(by[0])}'s reel. ${reel(by, 'Watch it', 'lnk')}` : ''}</p></div>`, 'bareup');
 });
 const ARR = d => `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="${d}"/></svg>`;
-function drawStep() {
-  const r = recipe(cur), s = r.steps[step], end = step === r.steps.length - 1, alts = (r.alts || []).filter(a => a.step === step);
-  $('#stepbox').innerHTML = `<div class="pips" role="group" aria-label="Steps">${r.steps.map((x, i) => `<button type="button" data-step="${i}" class="${i <= step ? 'on' : ''}" ${i === step ? 'aria-current="step"' : ''} aria-label="Step ${i + 1}, ${esc(x.h)}"></button>`).join('')}</div>
-  <div class="stepgrid"><div class="numcol"><p class="num rough" aria-hidden="true">${step + 1}</p>${stillOf(r, step) ? '<button type="button" class="look" data-look aria-label="Preview how this step should look">Preview</button>' : ''}</div><div class="steptxt"><span class="mo">Step ${step + 1} of ${r.steps.length}</span><h2>${esc(s.h)}</h2><p>${amount(s.t)}</p><div class="btns"><button type="button" class="lime pop" data-t="go" style="min-width:190px"${s.min ? '' : ' hidden'}></button><button type="button" class="line" data-t="edit"></button></div><div class="btns stepnav">${step ? `<button type="button" class="line arr" data-step="${step - 1}" aria-label="Back a step">${ARR('M19 12H6M11 6l-6 6 6 6')}</button>` : ''}${end ? `<button type="button" class="${s.min ? 'line' : 'lime'} pop" data-done>${marks(cur).tried ? 'Cooked again' : 'I cooked it'}</button>` : `<button type="button" class="${s.min ? 'line' : 'lime'} pop arr" data-step="${step + 1}" aria-label="Next step">${ARR('M5 12h13M13 6l6 6-6 6')}</button>`}</div></div>
-  <div class="side">${s.min ? dial() : `<div class="useb">${(s.use || []).slice(0, 4).map(i => pic(info(i, r.ing.find(x => x[0] === i)?.[2]))).join('')}</div>`}</div></div>
+function drawStep() { patch($('#stepbox'), stepHtml(recipe(cur))); tick(); }
+function stepHtml(r) {
+  const s = r.steps[step], end = step === r.steps.length - 1, alts = (r.alts || []).filter(a => a.step === step);
+  return `<div class="pips" role="group" aria-label="Steps">${r.steps.map((x, i) => `<button type="button" data-step="${i}" class="${i <= step ? 'on' : ''}" ${i === step ? 'aria-current="step"' : ''} aria-label="Step ${i + 1}, ${esc(x.h)}"></button>`).join('')}</div>
+  <div class="stepgrid"><div class="numcol"><p class="num rough" aria-hidden="true">${step + 1}</p>${stillOf(r, step) ? '<button type="button" class="look" data-look aria-label="Preview how this step should look">Preview</button>' : ''}</div><div class="steptxt"><span class="mo">Step ${step + 1} of ${r.steps.length}</span><h2>${esc(s.h)}</h2><p>${amount(s.t)}</p><div class="btns"><button type="button" class="lime pop" data-t="go" style="min-width:190px"${s.min ? '' : ' hidden'}></button></div><div class="btns stepnav">${step ? `<button type="button" class="line arr" data-step="${step - 1}" aria-label="Back a step">${ARR('M19 12H6M11 6l-6 6 6 6')}</button>` : ''}${end ? `<button type="button" class="${s.min ? 'line' : 'lime'} pop" data-done>${marks(cur).tried ? 'Cooked again' : 'I cooked it'}</button>` : `<button type="button" class="${s.min ? 'line' : 'lime'} pop arr" data-step="${step + 1}" aria-label="Next step">${ARR('M5 12h13M13 6l6 6-6 6')}</button>`}</div></div>
+  <div class="side">${s.min ? dial() : `<div class="useb few">${(s.use || []).slice(0, 4).map(i => pic(info(i, r.ing.find(x => x[0] === i)?.[2]))).join('')}</div>`}</div></div>
   ${alts.map(a => `<div class="alt vary">${cover(codeOf(r.src?.[a.src]?.[2])) ? `<span class="pola" style="--r:-3deg"><img ${from(cover(codeOf(r.src[a.src][2])))} alt=""></span>` : ''}<div><span class="vtag">${r.src?.[a.src] ? `${esc(r.src[a.src][0])} does it this way` : 'Another way'}</span><h3>${esc(a.h)}</h3><p>${amount(a.t)}</p>${r.src?.[a.src]?.[2] ? `<p>${reel(r.src[a.src], 'Watch that reel', 'lnk')}</p>` : ''}</div></div>`).join('')}`;
-  tick();
 }
 function dial() {
   let k = '', n = ''; for (let i = 0; i < 60; i++) k += `<line x1="200" y1="${i % 5 ? 26 : 22}" x2="200" y2="${i % 5 ? 36 : 46}" stroke="#1D1A18" stroke-width="${i % 5 ? 2 : 4}" transform="rotate(${i * 6} 200 200)"/>`;
@@ -861,8 +897,7 @@ function tick() {
   const f = timers[nb.front];
   if (f) { const s = timeText(f); [tpill, tcard].map(e => e.querySelector('.tt')).forEach(e => { if (e.textContent !== s) e.textContent = s; }); tm.style.setProperty('--p', timerPart(f)); tm.classList.toggle('paused', !f.end); }
   if (view !== 'recipe' || !$('#stepbox')) return;
-  const s = recipe(cur)?.steps[step], t = timers[tkey()]; if (!s) return; const go = $('[data-t=go]'), set = $('[data-t=edit]');
-  if (set) { set.hidden = !!t; set.textContent = s.min ? 'Set time' : 'Set a timer'; }   // once it runs, the pill at the top is where it is changed
+  const s = recipe(cur)?.steps[step], t = timers[tkey()]; if (!s) return; const go = $('[data-t=go]');
   if (go) go.textContent = !t ? `Start ${mmss(s.min * 60)}` : t.up ? 'Time\u2019s up' : t.end ? `${mmss(leftOf(t))} left` : `Paused ${mmss(leftOf(t))}`; if (go) go.hidden = !s.min && !t;
   if (!$('#left')) return;
   const left = t ? leftOf(t) : s.min * 60, a = Math.min(left / 60, 59.99) * 6, p = a * Math.PI / 180;
@@ -958,13 +993,12 @@ $('#recipe').addEventListener('click', e => {
   else if (d.help) helpPanel(d.help, r.ing.find(x => x[0] === d.help)?.[2]);
   else if (d.cook) { cook(cur, +d.cook); drawRecipe(); $(`[data-cook="${d.cook}"]`)?.focus({ preventScroll: true }); }
   else if ('split' in d) { split(cur); toast('They are separate recipes again'); drawRecipe(); }
-  else if (d.step) { step = +d.step; drawStep(); drawIng(r); }
+  else if (d.step) { const on = +d.step > step; step = +d.step; drawStep(); drawIng(r); if (t.classList.contains('arr')) ($(`.stepnav [data-step="${step + (on ? 1 : -1)}"]`) || $('.stepnav .pop')).focus({ preventScroll: true }); }
   else if ('done' in d) { const n = cook(cur, 1); drawRecipe(); toast(n === 1 ? 'Stamped: tried it. Well done.' : `Cooked ${n} times now`); }
   else if ('delrecipe' in d) popUp(`<h2>Delete this recipe?</h2><p>${esc(r.name)} goes for good.</p><div class="btns"><button type="button" class="redb" data-delyes="${esc(cur)}">Yes, I confirm</button><button type="button" class="line" data-shut>No</button></div>`, 'sure');
   else if (d.t) {
     const s = r.steps[step], k = tkey(), it = { h: s.h, r: cur, s: step };
-    if (d.t === 'edit') { editTimer(null, { ...it, k, secs: (s.min || 5) * 60 }); }
-    else if (timers[k]) showTimer(k); else startTimer(k, it, s.min * 60, t);
+    if (timers[k]) showTimer(k); else startTimer(k, it, s.min * 60, t);
   }
 });
 
@@ -1004,7 +1038,7 @@ async function drawReelJobs() {
 }
 async function reelGo(body, msg) {
   const r = await BB.reel(body);
-  if (r.error) toast({ not_a_reel: 'That doesn\u2019t look like a reel link', too_short: 'Paste a little more of the method', not_owner: 'Only the cook can do this' }[r.error] || 'That didn\u2019t go through (' + r.error + ')');
+  if (r.error === 'not_owner') cookOnly(); else if (r.error) toast({ not_a_reel: 'That doesn\u2019t look like a reel link', too_short: 'Paste a little more of the method' }[r.error] || 'That didn\u2019t go through (' + r.error + ')');
   else if (r.again && r.status === 'done') toast('That reel is already in the cookbook');
   else if (msg) toast(r.why === 'no_github_token' ? 'Saved. It starts once the GitHub key is in Supabase' : msg);
   drawReelJobs(); return r;
@@ -1136,8 +1170,9 @@ async function shrink(f, max) { const b = await createImageBitmap(f), k = Math.m
 const OWNER_ONLY = '[data-star],.keep,[data-delrecipe],[data-mergeon],[data-merge],[data-split],[data-main],[data-towall],[data-done],[data-stock],[data-photos],[data-used],[data-putin],[data-tog],[data-nodemo],#panel .pair,#collage .prn,#collage .slot,.lookpic [data-off],.lookpic [data-linkr],#add button,#add input[type=file]';
 ['click', 'change', 'dragstart'].forEach(k => document.addEventListener(k, e => {
   if (!LIVE || BB.owner || !e.target.closest?.(OWNER_ONLY)) return;
-  e.preventDefault(); e.stopImmediatePropagation(); if (k === 'click') toast('Only the cook can change things here');
+  e.preventDefault(); e.stopImmediatePropagation(); if (k !== 'dragstart') cookOnly();
 }, true));
+function cookOnly() { popUp('<h2>Only the cook can change things here</h2><p>You can still look around and read every recipe.</p>', 'sure'); }
 const caps = { think: null, see: false, hear: null, keep: null, say: null };
 let talking = null;
 async function dictate(btn, box, done) {
@@ -1427,13 +1462,14 @@ function drawReels() {
     <div id="rwall"></div></div><button type="button" class="surp" data-surprise>surprise me <span aria-hidden="true">&#10038;</span></button>`;
   drawReelWall();
 }
+const folded = new Set(), shutOff = k => !rq.trim() && folded.has(rGroup + ':' + k);   // groups folded away; a search looks in all of them
 function drawReelWall() {
   const q = rq.trim().toLowerCase().replace(/^@/, ''), xs = reels().filter(x => (!rTab || x.st === rTab) && (!cuiPick.reels || x.cui === cuiPick.reels) && (!q || `${x.n} ${x.who} ${x.cui} ${x.main}`.toLowerCase().includes(q)));
   if (!xs.length) { $('#rwall').innerHTML = '<div class="rnone"><h2>Nothing like that</h2><p>Try fewer words, or take a filter off.</p><button type="button" data-allreels>show every reel</button></div>'; return; }
   const g = new Map(); xs.forEach(x => { const k = rGroup ? x[rGroup] : ''; if (!g.has(k)) g.set(k, []); g.get(k).push(x); });
   let list = [...g]; if (rGroup) list.sort((a, b) => (a[0] === 'Other') - (b[0] === 'Other') || b[1].length - a[1].length || a[0].localeCompare(b[0]));
   if (rGroup === 'who') { const one = list.filter(x => x[1].length === 1); if (one.length > 3) list = [...list.filter(x => x[1].length > 1), ['Saved once', one.flatMap(x => x[1])]]; }
-  $('#rwall').innerHTML = list.map(([k, v]) => `<section class="rsec">${k ? `<h2>${rGroup === 'who' && k !== 'Saved once' ? '@' : ''}${esc(k)} <small>${v.length}</small></h2>` : ''}<div class="rgrid">${v.map(reelCard).join('')}</div></section>`).join('');
+  $('#rwall').innerHTML = list.map(([k, v]) => `<section class="rsec">${k ? `<h2><button type="button" data-fold="${esc(k)}" aria-expanded="${!shutOff(k)}">${rGroup === 'who' && k !== 'Saved once' ? '@' : ''}${esc(k)} <small>${v.length}</small>${ARR('M5 9l7 7 7-7')}</button></h2>` : ''}<div class="rgrid"${k && shutOff(k) ? ' hidden' : ''}>${v.map(reelCard).join('')}</div></section>`).join('');
 }
 $('#reels').addEventListener('input', e => { if (e.target.id === 'rfind') { rq = e.target.value; drawReelWall(); } });
 $('#reels').addEventListener('change', e => { if (e.target.id === 'rgroup') { rGroup = e.target.value; drawReelWall(); } });
@@ -1441,6 +1477,7 @@ $('#reels').addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return; const d = t.dataset;
   if ('hold' in d) { rTab = d.hold; drawReels(); $(`[data-hold="${rTab}"]`).focus({ preventScroll: true }); }
   else if (d.reel) oneReel(reels().find(x => x.c === d.reel));
+  else if ('fold' in d) { const k = rGroup + ':' + d.fold, open = t.getAttribute('aria-expanded') !== 'true'; if (open) folded.delete(k); else folded.add(k); t.setAttribute('aria-expanded', open); t.closest('.rsec').querySelector('.rgrid').hidden = !open; }
   else if ('allreels' in d) { rTab = rq = cuiPick.reels = ''; drawReels(); }
 });
 const SAID = { all: 'Its recipe is in your cookbook.', nohow: 'The caption lists the ingredients but not the method.', noing: 'The caption has the method but not the ingredients.', just: 'The caption has no recipe, so it lives here as a reel.' };
@@ -1472,7 +1509,7 @@ function surprise(isReel, again) {
   const run = t => { if (my !== spinning || !dlg.open) return; const k = Math.min(1, (t - t0) / T), a = N * 180 * (1 - Math.pow(1 - k, 3.1)), i = Math.min(N, Math.floor((a + 90) / 180)); at(i); sp.style.transform = `translateY(${-40 * Math.sin(k * Math.PI)}px) rotateY(${a - i * 180}deg) scale(${.82 + .18 * k})`; if (k < 1) requestAnimationFrame(run); else land(); };
   at(0); requestAnimationFrame(run);
 }
-dlg.addEventListener('click', e => { const f = e.target.closest('[data-findreel]'); if (!f) return; const find = () => $(`#rwall [data-reel="${CSS.escape(f.dataset.findreel)}"]`); if (!find()) { rTab = rq = cuiPick.reels = ''; drawReels(); } const c = find(); c.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' }); c.classList.add('here'); setTimeout(() => c.classList.remove('here'), 3200); c.focus({ preventScroll: true }); });
+dlg.addEventListener('click', e => { const f = e.target.closest('[data-findreel]'); if (!f) return; const find = () => $(`#rwall [data-reel="${CSS.escape(f.dataset.findreel)}"]`); folded.clear(); drawReelWall(); if (!find()) { rTab = rq = cuiPick.reels = ''; drawReels(); } const c = find(); c.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' }); c.classList.add('here'); setTimeout(() => c.classList.remove('here'), 3200); c.focus({ preventScroll: true }); });
 
 /* ================= merging dishes that are the same ================= */
 let picking = null;                                    // the ids picked so far, while choosing
@@ -1533,9 +1570,9 @@ const PLACE = { Italian: ['Italy', 12.6, 42.6, 1.5], French: ['France', 2.4, 46.
   Pakistani: ['Pakistan', 69.4, 30.2, 1.05], Afghan: ['Afghanistan', 66, 34, 1.25], Nepali: ['Nepal', 84.1, 28.3, 1.7], Bhutanese: ['Bhutan', 90.4, 27.4, 2.3], 'Sri Lankan': ['Sri Lanka', 80.7, 7.8, 2],
   Chinese: ['China', 105, 34, .52], Japanese: ['Japan', 138, 37, 1.05], Korean: ['South Korea', 127.8, 36.3, 2], Taiwanese: ['Taiwan', 121, 23.7, 2.2], Thai: ['Thailand', 101, 14.5, 1.15], Vietnamese: ['Vietnam', 106.4, 16.4, 1.1], Malaysian: ['Malaysia', 108, 4.2, 1.05], Indonesian: ['Indonesia', 114, -2.5, .7], Singaporean: ['Malaysia', 103.8, 1.4, 2.2], Filipino: ['Philippines', 122.5, 12.4, 1.1], Burmese: ['Myanmar', 96.5, 20, 1.1],
   American: ['United States of America', -97, 38.5, .55], Mexican: ['Mexico', -102, 23.5, .95], Brazilian: ['Brazil', -53, -11, .6], Peruvian: ['Peru', -75, -9.5, 1], Caribbean: ['Cuba', -76, 20, 1.1] };
-function places() {                                     // every cuisine that has a recipe and a spot on the map, biggest first
+function places() {                                     // every cuisine that has a recipe and a spot on the map, A to Z
   const by = {}; recipes().forEach(r => { const c = cuiOf(r); if (PLACE[c]) (by[c] ||= []).push(r); });
-  return Object.entries(by).map(([n, r]) => { const [c, lon, lat, z] = PLACE[n]; return { n, c, lon, lat, z, r: r.sort((a, b) => !!photo(b) - !!photo(a) || cooked(b.id) - cooked(a.id)) }; }).sort((a, b) => b.r.length - a.r.length || a.n.localeCompare(b.n));
+  return Object.entries(by).map(([n, r]) => { const [c, lon, lat, z] = PLACE[n]; return { n, c, lon, lat, z, r: r.sort((a, b) => !!photo(b) - !!photo(a) || cooked(b.id) - cooked(a.id)) }; }).sort((a, b) => a.n.localeCompare(b.n));
 }
 let globe = null, globeAt = null, kit = null;
 const script = src => new Promise((y, n) => { const s = document.createElement('script'); s.fetchPriority = 'high'; s.src = src; s.onload = y; s.onerror = n; document.head.append(s); });
@@ -1685,7 +1722,11 @@ document.addEventListener('click', e => {
 });
 /* where you have been on this visit, and how far down each page was, so Back returns to the same spot */
 const trail = [], depth = {}; let onPage = null;
-addEventListener('scroll', () => { if (location.hash === onPage) depth[onPage] = scrollY; }, { passive: true });
+let lastY = 0;                                           // on a phone the floating buttons step aside while reading down, and come back on the way up
+addEventListener('scroll', () => {
+  if (location.hash === onPage) depth[onPage] = scrollY;
+  const y = scrollY, d = y - lastY; if (Math.abs(d) < 8 && y > 60) return; lastY = y; document.body.classList.toggle('away', d > 0 && y > 60);
+}, { passive: true });
 function goBack() { if (trail.length > 1) history.back(); else location.hash = 'recipes'; }
 $('#back').addEventListener('click', goBack);
 function go() {
@@ -1694,14 +1735,14 @@ function go() {
   view = h.startsWith('recipe-') ? 'recipe' : ['pantry', 'recipes', 'cuisines', 'reels', 'wall', 'signin'].includes(h) || h === 'add' ? h : 'tray';
   for (const v of ['tray', 'pantry', 'recipes', 'recipe', 'cuisines', 'reels', 'wall', 'add', 'signin']) $('#' + v).hidden = v !== view;
   if (was === 'pantry' && view !== 'pantry') resetPantry();
-  if (view === 'recipe') { const id = h.slice(7); if (!keepStep && id !== cur) step = 0; keepStep = false; cur = id; drawRecipe(); }
+  if (view === 'recipe') { const id = h.slice(7); if (!keepStep && id !== cur) step = 0; keepStep = false; cur = id; drawRecipe(was !== 'recipe'); }
   if (view !== 'recipes') picking = null; drawPickBar(); popDown(); document.body.dataset.view = view;
   if (view === 'recipes') drawRecipes(); if (view === 'reels') drawReels(); if (view === 'add') drawAdd();
   if (view === 'cuisines') drawCuisines(was); else leaveGlobe(); if (view === 'wall') drawCollage();
   if (view === 'signin') drawSeat(); $('#me').hidden = view === 'signin'; $('#back').hidden = view !== 'recipe';
   if (view === 'tray') drawHome(); offerApp();
   if (view === 'pantry') { drawPantry(); swing(true); }
-  drawDock(); tick(); scrollTo(0, home ? depth[to] || 0 : 0);
+  document.body.classList.remove('away'); drawDock(); tick(); scrollTo(0, home ? depth[to] || 0 : 0);
 }
 function refresh() {                                     // something changed underneath the current page
   if (view === 'tray' && !whip) drawHome(); if (view === 'pantry') drawPantry();
