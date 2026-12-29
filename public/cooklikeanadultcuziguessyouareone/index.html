@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <script>/* pictures are found relative to this folder, so the address needs its last slash */if(!location.pathname.endsWith("/"))history.replaceState(null,"",location.pathname+"/"+location.search+location.hash)</script>
-<link rel="icon" href="data:,">
+<link rel="icon" type="image/png" sizes="96x96" href="app/tab-96.png">
+<link rel="icon" type="image/png" sizes="48x48" href="app/tab-48.png">
+<link rel="apple-touch-icon" href="app/touch-180.png">
 <link rel="manifest" href="app/manifest.json">
 <meta name="theme-color" content="#1b44c8">
 <title>cooklikeanadultcuziguessyouareone · a personal cookbook</title>
@@ -57,6 +59,12 @@
 <div id="timers" aria-live="polite"></div>
 <section id="whatis" class="sr"><h1>cooklikeanadultcuziguessyouareone</h1><p>cooklikeanadultcuziguessyouareone is a personal cookbook website made by Ragav. It turns saved Instagram cooking reels into step by step recipes, keeps a pantry of what is in the kitchen, suggests dishes from what is on the tray, and runs cooking timers.</p><p>Anyone can browse every recipe without an account. Signing in with Google is used only to check whether the person is the site's owner, who is the only one allowed to edit. Everyone else who signs in is offered a waitlist. The app only receives a name, email address and profile picture from Google, does not use any other Google data, and does not generate or edit images of people.</p><p><a href="privacy.html">Privacy policy</a></p></section>
 <noscript><p>cooklikeanadultcuziguessyouareone is a personal cookbook website. <a href="privacy.html">Privacy policy</a></p></noscript>
+<aside id="getapp" aria-label="Install the cookbook" hidden>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute"><filter id="goo" x="-10%" y="-20%" width="120%" height="140%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceGraphic" stdDeviation="8"/><feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 22 -10"/></filter></svg>
+<div class="goo" aria-hidden="true"><i class="blob"></i><i class="drop"></i></div>
+<div class="gacard" id="gacard"><img src="app/tab-96.png" alt="" width="58" height="58"><div><b>Get the app</b><button type="button" class="lime" data-getapp>Install</button><p hidden>Tap Share, then Add to Home Screen.</p></div></div>
+<button type="button" class="gabtn" aria-label="Get the app" aria-controls="gacard" aria-expanded="false"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"><path d="M12 3v11M7 10l5 5 5-5M4 20h16"/></svg></button>
+</aside>
 <nav id="dock" aria-label="Main"></nav>
 <footer id="about"><button type="button" class="abouti" aria-label="What is this cookbook?" aria-controls="aboutbox" aria-expanded="false">i</button><div class="aboutbox" id="aboutbox"><button type="button" class="aboutx" aria-label="Close">&#215;</button><p><b>cooklikeanadultcuziguessyouareone</b> is a personal cookbook: recipes made from saved Instagram cooking reels, a pantry, a tray that suggests what you can cook, and step by step timers. Anyone can browse. Signing in with Google only lets the owner edit; everyone else can join the waitlist. <a href="privacy.html">Privacy policy</a></p></div></footer>
 <div id="toast" role="status"></div>

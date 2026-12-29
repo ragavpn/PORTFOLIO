@@ -825,11 +825,56 @@ async function sendShared() {
   if (location.hash !== '#add') { location.hash = 'add'; await new Promise(y => setTimeout(y, 60)); }
   try { const r = await reelGo({ action: 'start', url: s.url }, 'Got your reel. This takes two or three minutes'); if (r.error && $('#reelurl')) $('#reelurl').value = s.url; } finally { sharing = false; }
 }
-/* Chrome offers to install the cookbook. Only the cook is asked, on the Add page. */
+/* ---- the install popup, on phones only. It drops in at the top middle of the tray page, and after five seconds runs like
+   a drop of liquid into a round button beside the account one. Tapping the button pours it back out. The dark shape is
+   drawn by itself under the words, because Brave loses any text that sits inside a filter. ---- */
 let installer = null;
+const ga = $('#getapp'), PHONE = matchMedia('(max-width:820px) and (pointer:coarse)'), IOS = /iPhone|iPod/.test(navigator.userAgent);
+const asApp = () => matchMedia('(display-mode:standalone)').matches || navigator.standalone === true;
+const pour = { open: false, shown: false, raf: 0, last: 0, timer: 0, at: null, v: null };
+function pourTo() {                                      // where the shape's four edges and its trailing drop should end up
+  const w = innerWidth, top = 14 + (parseFloat(getComputedStyle(ga).paddingTop) || 0);
+  if (!pour.open) return { l: w - 116, r: w - 70, t: top, b: top + 46, x: w - 93, y: top + 23 };
+  const c = clamp(216, w - 128, 252), l = (w - c) / 2; return { l, r: l + c, t: top, b: top + 98, x: w / 2, y: top + 49 };
+}
+function pourDraw() {
+  const p = pour.at, wd = Math.max(8, p.r - p.l), ht = Math.max(8, p.b - p.t), s = ga.querySelector('.blob').style;
+  s.transform = `translate(${p.l}px,${p.t}px)`; s.width = wd + 'px'; s.height = ht + 'px'; s.borderRadius = Math.min(ht / 2, 23) + 'px';
+  ga.querySelector('.drop').style.transform = `translate(${p.x - 17}px,${p.y - 17}px)`;
+}
+function pourStep(now) {
+  const dt = Math.min(.032, (now - pour.last) / 1000 || .016), to = pourTo(), p = pour.at, v = pour.v; pour.last = now; let busy = false;
+  // opening, a bead runs ahead and the body follows it; closing, the bead lags and is drawn in at the end
+  const k = pour.open ? { l: 230, r: 150, t: 260, b: 150, x: 620, y: 230 } : { l: 230, r: 330, t: 260, b: 300, x: 60, y: 260 };
+  for (let n = 0; n < 4; n++) for (const e in to) { const h = dt / 4; v[e] += ((to[e] - p[e]) * k[e] - v[e] * 2 * .82 * Math.sqrt(k[e])) * h; p[e] += v[e] * h; }
+  for (const e in to) if (Math.abs(to[e] - p[e]) > .3 || Math.abs(v[e]) > 4) busy = true;
+  if (!busy) Object.assign(p, to); pourDraw(); pour.raf = busy ? requestAnimationFrame(pourStep) : 0;
+}
+function pourGo(open) {
+  pour.open = open; ga.classList.toggle('open', open); clearTimeout(pour.timer);
+  const card = $('#gacard'), b = ga.querySelector('.gabtn'); card.inert = !open; b.inert = open; b.setAttribute('aria-expanded', open);
+  if (open) pour.timer = setTimeout(function shut() { if (card.contains(document.activeElement) && card.querySelector(':focus-visible')) pour.timer = setTimeout(shut, 5000); else pourGo(false); }, 5000);
+  if (calm) { pour.at = pourTo(); pourDraw(); return; }
+  if (!pour.raf) { pour.last = performance.now(); pour.raf = requestAnimationFrame(pourStep); }
+}
+function offerApp() {
+  const can = !!installer && !asApp(), b = $('#add [data-getapp]'); if (b) b.hidden = !(can && BB.owner);
+  const show = LIVE && view === 'tray' && PHONE.matches && !asApp() && (can || IOS);
+  if (show === !ga.hidden) return;
+  ga.hidden = !show; clearTimeout(pour.timer); cancelAnimationFrame(pour.raf); pour.raf = 0; if (!show) return;
+  ga.querySelector('.lime').hidden = !can; ga.querySelector('p').hidden = can;
+  const first = !pour.shown; pour.shown = true; pour.open = first;
+  const to = pourTo(); pour.v = { l: 0, r: 0, t: 0, b: 0, x: 0, y: 0 };
+  pour.at = first && !calm ? { l: innerWidth / 2 - 20, r: innerWidth / 2 + 20, t: -70, b: -30, x: innerWidth / 2, y: -60 } : to;
+  pourDraw(); pourGo(first);
+}
+async function getApp() { const p = installer; if (!p) return; installer = null; p.prompt(); try { await p.userChoice; } catch {} offerApp(); }
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; offerApp(); });
 addEventListener('appinstalled', () => { installer = null; offerApp(); toast('Installed. Now share a reel to it from Instagram'); });
-function offerApp() { const b = $('[data-getapp]'); if (b) b.hidden = !(installer && BB.owner); }
+ga.addEventListener('click', e => { if (e.target.closest('[data-getapp]')) getApp(); else if (e.target.closest('.gabtn')) { pourGo(true); if (e.detail === 0) $('#gacard button')?.focus(); } });
+document.addEventListener('pointerdown', e => { if (!ga.hidden && pour.open && !ga.contains(e.target)) pourGo(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !ga.hidden && pour.open) { pourGo(false); ga.querySelector('.gabtn').focus(); } });
+addEventListener('resize', () => { offerApp(); if (!ga.hidden && !pour.raf) { pour.at = pourTo(); pourDraw(); } });
 const minutes = t => { const m = t.match(/(\d+)(?:\s*(?:-|to)\s*\d+)?\s*(hours?|hrs?|h\b|minutes?|mins?|m\b)/i); return m ? Math.min(600, +m[1] * (/^h/i.test(m[2]) ? 60 : 1)) : 0; };
 function parseIng(line) {
   const m = line.match(/^((?:about |a |an |one |two |three |half |\d|[¼½¾⅓⅔])[\d\s./¼½¾⅓⅔-]*(?:(?:kg|g|ml|l|tsp|tbsp|teaspoons?|tablespoons?|cups?|cloves?|tins?|cans?|pinch|handful|bunch|slices?)\b)?(?: of)?)\s*(.+)$/i);
@@ -852,7 +897,7 @@ $('#add').addEventListener('change', async e => { if (e.target.id !== 'rphoto' |
 $('#add').addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
   const d = t.dataset;
-  if ('getapp' in d) { const p = installer; installer = null; p?.prompt(); offerApp(); return; }
+  if ('getapp' in d) { getApp(); return; }
   if ('reelgo' in d) { const u = $('#reelurl'); if (u?.value.trim()) reelGo({ action: 'start', url: u.value.trim() }, 'On it. This takes two or three minutes').then(r => { if (!r.error) u.value = ''; }); else u?.focus(); return; }
   if (d.reelmethod) { const x = document.querySelector(`[data-reeltext="${d.reelmethod}"]`); reelGo({ action: 'method', job: d.reelmethod, text: x?.value || '' }, 'Writing it now'); return; }
   if (d.reelretry) { reelGo({ action: 'retry', job: d.reelretry }, 'Trying again'); return; }
@@ -1444,7 +1489,7 @@ function go() {
   if (view === 'recipes') drawRecipes(); if (view === 'reels') drawReels(); if (view === 'add') drawAdd();
   if (view === 'cuisines') drawCuisines(was); else leaveGlobe(); if (view === 'wall') drawCollage();
   if (view === 'signin') drawSeat(); $('#me').hidden = view === 'signin'; $('#back').hidden = view !== 'recipe';
-  if (view === 'tray') drawHome();
+  if (view === 'tray') drawHome(); offerApp();
   if (view === 'pantry') { drawPantry(); swing(true); }
   drawDock(); tick(); scrollTo(0, home ? depth[to] || 0 : 0);
 }
