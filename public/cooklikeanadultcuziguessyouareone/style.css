@@ -665,6 +665,6 @@ html.live body:not(.owner) [data-sug]{opacity:.5;cursor:not-allowed}
 #back,#me{transition:opacity .2s}@media(max-width:820px){body:has(#timers.open) :is(#back,#me){opacity:0;pointer-events:none}}
 .seatnote{margin:14px 0 0!important;font-size:13px;line-height:1.45}.seatnote a{white-space:nowrap}
 .redb{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border-radius:3px;background:var(--rd);color:var(--wh);font:400 18px/1 var(--an);text-transform:uppercase;letter-spacing:.6px;box-shadow:inset 0 0 0 1.5px rgba(29,26,24,.45)}.redb:hover{background:#a92612}
-.simi>.snapb{display:flex!important;width:fit-content;margin:28px auto 84px}.delrow{display:flex;justify-content:center;margin-top:72px}
+.simi>.snapb{display:flex!important;width:fit-content;margin:36px 0 84px}.delrow{margin-top:84px}.stepnav .arr{flex:none;width:64px;min-width:0;padding:0}.arr svg{width:24px;height:24px}
 #pop.sure{width:min(440px,100vw - 32px);text-align:center}#pop.sure h2{margin:8px 34px 10px;font-size:36px}#pop.sure .btns{justify-content:center}
-@media(max-width:820px){.simi>.snapb{margin:14px auto 60px}.look{min-height:26px;padding:0 9px;font-size:12px}}
+@media(max-width:820px){.simi>.snapb{margin:20px 0 64px}.delrow{margin-top:64px}.look{min-height:26px;padding:0 9px;font-size:12px}}
