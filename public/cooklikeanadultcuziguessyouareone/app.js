@@ -477,7 +477,7 @@ $('#stage').addEventListener('click', e => {
 });
 
 /* ================= pantry ================= */
-let anims = [], opened = false, visit = 0;
+let anims = [], opened = false, visit = 0, signsUp = false, wideOpen = false;
 // the door and shelf pictures are fetched and unpacked early, so the doors are solid from the very first frame
 const doorPics = ['d1L', 'd1R', 'in1'].map(n => { const i = new Image(); i.src = `img/${n}.jpg`; return i; });
 const doorsReady = Promise.all(doorPics.map(i => i.decode().catch(() => {}))); let doorsIn = false; doorsReady.then(() => { doorsIn = true; });
@@ -497,6 +497,7 @@ function drawPantry(dropId) {
   if (c.firstChild) { $('.inside').innerHTML = shelves; }
   else c.innerHTML = `<div class="cam"><div class="case"></div><div class="inside">${shelves}</div><div class="dk"></div>${['l', 'r'].map(d => `<div class="leaf ${d}"><div class="back"></div><button type="button" class="front" data-doors aria-label="Open the pantry doors"><img src="img/d1${d.toUpperCase()}.jpg" alt="" decoding="sync"><b class="rough">${d === 'l' ? 'Pan' : 'try'}</b></button></div>`).join('')}</div>`;
   L.cupW = W * s; drawPantryUi(); light(spot); if (inDrawer) drawDrawer();
+  if (opened && !wideOpen && anims.length) { const on = anims[0].playState === 'running', t = anims[0].currentTime; middle(); hinge(t); if (on) anims.forEach(a => a.play()); }   // new stock while the doors are still swinging: carry on from the same moment
 }
 const inOrder = ids => [...ids].sort((a, b) => (daysLeft(a) ?? 1e6) - (daysLeft(b) ?? 1e6) || !!info(a).letter - !!info(b).letter || info(a).n.localeCompare(info(b).n));
 /* one shelf pulled out like a drawer: everything on it, however much that is */
@@ -520,7 +521,7 @@ function drawPantryUi() {
   $('#pantryui').innerHTML = `<div class="rail2"></div><nav class="aisles" aria-label="Aisles">${AISLES.filter(([c]) => document.querySelector(`.aisle[data-aisle=${c}]`)).map(([c, n], i) => { const its = shelfOf(c), face = its.find(x => xs.has('b_' + x) || !info(x).letter); return `<button type="button" class="hung h${i % 5}" data-go="${c}" style="--i:${i}">${face ? pic(info(face)) : ''}<span><b>${esc(n)}</b><small>${its.length || 'none'} in stock</small></span></button>`; }).join('')}</nav>`
     + `<div class="close">${caps.see ? `<button type="button" class="dark" data-photos>${CAM}<span>Add by photo</span></button>` : ''}<button type="button" class="dark" data-stock>+ Add</button></div>`;
   const now = $('#pantryui .aisles'), look = n => n.innerHTML.replace(/ aria-pressed="\w+"/g, ''); if (was && look(was) === look(now)) now.replaceWith(was); (was?.isConnected ? was : now).scrollLeft = at;
-  $('#pantryui').classList.toggle('off', !opened); if (spot) document.querySelector(`[data-go=${spot}]`)?.setAttribute('aria-pressed', true);
+  $('#pantryui').classList.toggle('off', !signsUp); if (spot) document.querySelector(`[data-go=${spot}]`)?.setAttribute('aria-pressed', true);
 }
 // a nudge sets a plate swinging, and it always swings itself out
 $('#pantryui').addEventListener('pointerover', e => { const p = e.target.closest('.hung'); if (!p || calm || p._sw || p.contains(e.relatedTarget)) return; p._sw = p.animate([0, 3.4, -2.6, 1.6, -.8, .3, 0].map(r => ({ rotate: r + 'deg' })), { duration: 1500, easing: 'ease-in-out' }); p._sw.onfinish = () => { p._sw = null; }; });
@@ -542,10 +543,10 @@ function goAisle(c) {
   light(c);
 }
 const middle = () => { $('#cupscroll').scrollLeft = (L.cupW - innerWidth) / 2; };      // the two doors meet in the middle of the screen
-function swing(open) {
-  const sc = $('#cupscroll'), s = innerHeight / 900, W = L.cupW / s;
+/* the doors, held still at one moment of their swing */
+function hinge(at) {
+  const s = innerHeight / 900, W = L.cupW / s;
   const kc = Math.min(.8, innerWidth / ((W + 130) * s));
-  if (!anims.length || open) {
     anims.forEach(a => a.cancel());
     const D = 3600, o = { duration: D, fill: 'both' }, A = (q, k, x) => [...document.querySelectorAll('#cup ' + q)].map((e, i) => e.animate(k, { ...o, ...(x ? x(i) : {}) }));
     const e1 = 'cubic-bezier(.3,0,.6,1)', e2 = 'cubic-bezier(.5,0,.15,1)';
@@ -556,21 +557,24 @@ function swing(open) {
       ...A('.dk', [[0, .86], [.36, .86], [.39, .35], [.41, .8], [.46, .7], [.48, .2], [.51, .5], [.62, 0], [1, 0]].map(([offset, opacity]) => ({ offset, opacity }))),
       ...A('.jar', [{ transform: 'none' }, { transform: 'none', offset: .5 }, { transform: 'translateY(-16px) rotate(-3deg)', offset: .57 }, { transform: 'none', offset: .64 }, { transform: 'translateY(-4px) rotate(1.5deg)', offset: .69 }, { transform: 'none', offset: .74 }, { transform: 'none' }], i => ({ fill: 'none', delay: i * 37 % 11 * 28 })),
     ];
-    anims.forEach(a => { a.pause(); a.currentTime = 0; });
-  }
+    anims.forEach(a => { a.pause(); a.currentTime = at; });
+}
+function swing(open) {
+  const sc = $('#cupscroll');
+  if (!anims.length || open) { signsUp = wideOpen = false; $('#pantryui').classList.add('off'); hinge(0); }
   opened = open; middle();
   document.querySelectorAll('#cup .leaf').forEach(l => { l.style.pointerEvents = open ? 'none' : ''; l.inert = open; }); $('.inside').inert = !open;
   if (open) {
     const mine = ++visit, still = () => opened && mine === visit;
     const start = () => { if (!still()) return; $('#cup').classList.remove('wait'); if (calm) return; anims.forEach(a => { a.playbackRate = 1; a.play(); }); };
-    const done = () => { if (still()) sc.classList.add('open'); }, sign = () => { if (!still()) return; const p = $('#pantryui'); p.classList.remove('off'); p.classList.add('hello'); setTimeout(() => p.classList.remove('hello'), 1700); };
+    const done = () => { if (still()) { wideOpen = true; sc.classList.add('open'); } }, sign = () => { if (!still()) return; const p = $('#pantryui'); signsUp = true; p.classList.remove('off'); p.classList.add('hello'); setTimeout(() => p.classList.remove('hello'), 1700); };
     const run = () => { start(); setTimeout(done, calm ? 0 : 3000); setTimeout(sign, calm ? 0 : 2700); };
     // on a slow connection the closed pantry waits out of sight for its pictures, three seconds at most
     if (doorsIn) run(); else { $('#cup').classList.add('wait'); Promise.race([doorsReady, new Promise(r => setTimeout(r, 3000))]).then(run); }
   }
   if (calm) anims.forEach(a => a.finish());
 }
-function resetPantry() { closeDrawer(); light(null); anims.forEach(a => a.cancel()); anims = []; opened = false; visit++; $('#cupscroll').classList.remove('open'); }
+function resetPantry() { closeDrawer(); light(null); anims.forEach(a => a.cancel()); anims = []; opened = signsUp = wideOpen = false; visit++; $('#cupscroll').classList.remove('open'); }
 $('#pantry').addEventListener('click', e => {
   if (e.target.closest('.dim')) return light(null);
   const t = e.target.closest('button'); if (!t) return;
