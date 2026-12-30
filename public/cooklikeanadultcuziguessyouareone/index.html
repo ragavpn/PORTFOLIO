@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="load" role="status" aria-label="Loading"><style>#load{position:fixed;inset:0;z-index:99;background:#1D1A18;transition:opacity .4s;animation:loadgone .4s 16s forwards}#load.up{opacity:0;pointer-events:none}#load.open{background:none;pointer-events:none}#load canvas{position:absolute;inset:0;width:100%;height:100%}#load .egg{inset:auto;left:50%;top:50%;width:240px;height:240px;margin:-120px}@media(min-width:821px){#load .egg{width:300px;height:300px;margin:-150px}}@keyframes loadgone{to{opacity:0;visibility:hidden}}</style><noscript><style>#load{display:none}</style></noscript><canvas></canvas><canvas class="egg"></canvas></div>
+<div id="load" role="status" aria-label="Loading"><style>#load{position:fixed;inset:0;z-index:99;background:#1D1A18;transition:opacity .4s;animation:loadgone .4s 14s forwards}#load.up{opacity:0;pointer-events:none}#load.open{background:none;pointer-events:none}#load canvas{position:absolute;inset:0;width:100%;height:100%}#load .egg{inset:auto;left:50%;top:50%;width:240px;height:240px;margin:-120px}@media(min-width:821px){#load .egg{width:300px;height:300px;margin:-150px}}@keyframes loadgone{to{opacity:0;visibility:hidden}}</style><noscript><style>#load{display:none}</style></noscript><canvas></canvas><canvas class="egg"></canvas></div>
 <script>
 /* the loading animation: a yolk, dots that melt into an egg and a pan as the pictures arrive, then the pan's red edge swells outwards into a pattern of melting dots, red, then yellow, then blue, and the blue opens onto the page. Plain 2D canvas, no WebGL */
 window.lid = (() => {
@@ -78,7 +78,7 @@ window.lid = (() => {
   (function step(now) {
     const dt = Math.min(60, now - last), t = now - T0; last = now;
     if (calm) { q = 1; drawEgg(1, 13, 1); if (me.p >= 1) ready(); else setTimeout(() => step(performance.now()), 120); return; }
-    if (t > 380) q = Math.min(q + dt / 1900, .06 + me.p * .94);
+    if (t > 380) q = Math.min(q + dt / 1500, .06 + me.p * .94);
     drawEgg(q, 13 * pop(t / 420) + Math.sin(t / 190) * 1.1, 1);
     q >= 1 ? ready() : requestAnimationFrame(step);
   })(T0);
@@ -87,7 +87,7 @@ window.lid = (() => {
   me.open = async () => {
     if (calm) { box.classList.add('up'); setTimeout(() => box.remove(), 450); away.done(); return; }
     drawEgg(1, 13, 1); size(); wave(0); box.classList.add('open');
-    egg.hidden = true; await run(2400, wave); box.remove(); away.done();
+    egg.hidden = true; await run(1400, wave); box.remove(); away.done();
   };
   return me;
 })();
