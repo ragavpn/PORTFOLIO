@@ -761,6 +761,7 @@ html.live body:not(.owner) [data-sug]{opacity:.5;cursor:not-allowed}
 #collage{overflow:clip}
 @media(max-width:760px){
  #wall{padding-bottom:calc(150px + env(safe-area-inset-bottom));isolation:isolate}
+ #collage{background-image:none}
  #wall::before{content:"";position:fixed;inset:0;z-index:-1;background:url(img/wall1-m.webp) center/cover}
  .timing #collage.phone.phone .ttl{padding-top:58px}
  #collage.phone{min-height:0;padding:12px 8px 20px;background-image:none;background-color:transparent;
@@ -783,3 +784,7 @@ html.live body:not(.owner) [data-sug]{opacity:.5;cursor:not-allowed}
   .none{grid-column:1/-1;margin-top:0;font-size:28px}
  }
 }
+/* ---- the pantry doors: few, simple layers, so the swing stays smooth without a graphics card. The words are pictures, not filtered text ---- */
+.leaf .front img.word{position:absolute;top:92px;height:360px;width:auto;max-width:none;transform:scale(.86,1)}
+.leaf.l .word{right:calc(13% - 20px);transform-origin:calc(100% - 20px) 50%}.leaf.r .word{left:calc(14.5% - 20px);transform-origin:20px 50%}
+#pantryui.off{transition:none}

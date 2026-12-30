@@ -487,7 +487,7 @@ $('#stage').addEventListener('click', e => {
 /* ================= pantry ================= */
 let anims = [], opened = false, visit = 0, signsUp = false, wideOpen = false;
 // the door and shelf pictures are fetched and unpacked early, so the doors are solid from the very first frame
-const DOORS = ['img/d1L.jpg', 'img/d1R.jpg', 'img/in1.webp'];
+const DOORS = ['img/d1L.jpg', 'img/d1R.jpg', 'img/in1.webp', 'img/word-pan.webp', 'img/word-try.webp'];
 let doorsReady = null,  doorsIn = false; const hangDoors = () => doorsReady ||= Promise.all(DOORS.map(warm)).then(() => { doorsIn = true; });
 function drawPantry(dropId) {
   const s = innerHeight / 900, by = {}; stock().forEach(i => (by[info(i).c] ||= []).push(i));
@@ -503,7 +503,7 @@ function drawPantry(dropId) {
   $('#cupscroll').firstElementChild.style.marginRight = `${W * s - W}px`;
   const shelves = `<img src="img/in1.webp" alt="" decoding="sync">${rows.map((r, k) => `<div class="shelf" data-y="${[299, 590][k]}" style="bottom:${900 - [299, 590][k]}px;height:0;--lh:${[176, 206][k]}px">${r.map(x => `<section class="aisle" data-aisle="${x.c}" aria-label="${esc(x.n)}">${x.ids.map(thing).join('') || `<button type="button" class="gap" data-stock="${x.c}" aria-label="Add to ${esc(x.n.toLowerCase())}">+</button>`}${x.all > x.ids.length ? `<button type="button" class="jar more" data-drawer="${x.c}" aria-label="See all ${x.all} in ${esc(x.n.toLowerCase())}"><b>+${x.all - x.ids.length}</b><span class="strip">See all</span></button>` : ''}<h2><button type="button" data-drawer="${x.c}">${esc(x.n)}${ARR('M5 9l7 7 7-7')}</button></h2><i class="beam"></i><i class="lamp"></i></section>`).join('')}</div>`).join('')}<div class="dim"></div>`;
   if (c.firstChild) { $('.inside').innerHTML = shelves; }
-  else c.innerHTML = `<div class="cam"><div class="case"></div><div class="inside">${shelves}</div><div class="dk"></div>${['l', 'r'].map(d => `<div class="leaf ${d}"><div class="back"></div><button type="button" class="front" data-doors aria-label="Open the pantry doors"><img src="img/d1${d.toUpperCase()}.jpg" alt="" decoding="sync"><b class="rough">${d === 'l' ? 'Pan' : 'try'}</b></button></div>`).join('')}</div>`;
+  else c.innerHTML = `<div class="cam"><div class="case"></div><div class="inside">${shelves}</div><div class="dk"></div>${['l', 'r'].map(d => `<div class="leaf ${d}"><div class="back"></div><button type="button" class="front" data-doors aria-label="Open the pantry doors"><img src="img/d1${d.toUpperCase()}.jpg" alt="" decoding="sync"><img class="word" src="img/word-${d === 'l' ? 'pan' : 'try'}.webp" alt="" decoding="sync"></button></div>`).join('')}</div>`;
   L.cupW = W * s; drawPantryUi(); light(spot); if (inDrawer) drawDrawer();
   if (opened && !wideOpen && anims.length) { const on = anims[0].playState === 'running', t = anims[0].currentTime; middle(); hinge(t); if (on) anims.forEach(a => a.play()); }   // new stock while the doors are still swinging: carry on from the same moment
 }
@@ -566,8 +566,8 @@ function hinge(at) {
       ...A('.cam', [{ transform: `scale(${kc})`, offset: 0 }, { transform: `scale(${kc})`, offset: .16, easing: 'cubic-bezier(.6,0,.2,1)' }, { transform: 'none', offset: 1 }]),
       ...A('.leaf.l', [{ transform: 'rotateY(0)' }, { transform: 'rotateY(0)', offset: .08, easing: e1 }, { transform: 'rotateY(-7deg)', offset: .16 }, { transform: 'rotateY(-5deg)', offset: .23, easing: e2 }, { transform: 'rotateY(-132deg)', offset: .84 }, { transform: 'rotateY(-128deg)', offset: 1 }]),
       ...A('.leaf.r', [{ transform: 'rotateY(0)' }, { transform: 'rotateY(0)', offset: .11, easing: e1 }, { transform: 'rotateY(6deg)', offset: .19 }, { transform: 'rotateY(5deg)', offset: .26, easing: e2 }, { transform: 'rotateY(132deg)', offset: .87 }, { transform: 'rotateY(128deg)', offset: 1 }]),
-      ...A('.dk', [[0, .86], [.36, .86], [.39, .35], [.41, .8], [.46, .7], [.48, .2], [.51, .5], [.62, 0], [1, 0]].map(([offset, opacity]) => ({ offset, opacity }))),
-      ...A('.jar', [{ transform: 'none' }, { transform: 'none', offset: .5 }, { transform: 'translateY(-16px) rotate(-3deg)', offset: .57 }, { transform: 'none', offset: .64 }, { transform: 'translateY(-4px) rotate(1.5deg)', offset: .69 }, { transform: 'none', offset: .74 }, { transform: 'none' }], i => ({ fill: 'none', delay: i * 37 % 11 * 28 })),
+      ...A('.dk', [[0, .86], [.24, .86], [.62, 0], [1, 0]].map(([offset, opacity]) => ({ offset, opacity }))),
+// the jars stand still: a layer for each of them made the doors stutter
     ];
     anims.forEach(a => { a.pause(); a.currentTime = at; });
 }
@@ -580,7 +580,9 @@ function swing(open) {
     const mine = ++visit, still = () => opened && mine === visit;
     const start = () => { if (!still()) return; $('#cup').classList.remove('wait'); if (calm) return; anims.forEach(a => { a.playbackRate = 1; a.play(); }); };
     const done = () => { if (still()) { wideOpen = true; sc.classList.add('open'); } }, sign = () => { if (!still()) return; const p = $('#pantryui'); signsUp = true; p.classList.remove('off'); p.classList.add('hello'); setTimeout(() => p.classList.remove('hello'), 1700); };
-    const run = () => { start(); setTimeout(done, calm ? 0 : 3000); setTimeout(sign, calm ? 0 : 2700); };
+    // everything follows the doors' own clock, so a slow moment never takes them away half open. After a fresh load they wait for the loading screen to be gone
+    const at = (ms, f) => { const go = () => { if (!still()) return; if (calm || (anims[0]?.currentTime ?? ms) >= ms) f(); else setTimeout(go, 40); }; go(); };
+    const lidOn = !!$('#load'), run = () => { $('#cup').classList.remove('wait'); return (window.lid?.gone || Promise.resolve()).then(() => { if (lidOn && still()) anims.forEach(a => { a.currentTime = 280; }); start(); at(2700, sign); at(3150, done); }); };
     // on a slow connection the closed pantry waits out of sight for its pictures, three seconds at most
     if (doorsIn) run(); else { $('#cup').classList.add('wait'); Promise.race([hangDoors(), new Promise(r => setTimeout(r, 3000))]).then(run); }
   }
@@ -1788,28 +1790,38 @@ function boot(d) {
 const page = () => decodeURIComponent(location.hash.slice(1)) || 'tray', slim = innerWidth <= 820;
 const WALL1 = slim ? 'img/wall1-m.webp' : 'img/wall1.webp', stockPics = () => stock().flatMap(i => { const f = info(i); return [f.img, view === 'pantry' || page() === 'pantry' ? f.jar && `img/${f.jar[0]}.webp` : null]; });
 const topReels = () => { const all = reels(), n = {}; all.forEach(x => { n[x.cui] = (n[x.cui] || 0) + 1; }); const top = Object.keys(n).filter(k => k !== 'Other').sort((a, b) => n[b] - n[a] || a.localeCompare(b))[0]; return all.filter(x => x.cui === top).slice(0, slim ? 4 : 6); };
+const topCards = () => [...recipes()].sort((a, b) => cuiOf(a).localeCompare(cuiOf(b))).slice(0, slim ? 6 : 8).map(thumb);
 function firstPics() {
   const p = page(), base = ['img/strip.webp', p === 'tray' || p === 'pantry' || p === 'wall' ? WALL1 : 'img/wall3.webp'];
   if (p === 'pantry') return [...base, ...DOORS, ...stockPics()];
-  if (p === 'recipes') return [...base, ...[...recipes()].sort((a, b) => cuiOf(a).localeCompare(cuiOf(b))).slice(0, slim ? 6 : 8).map(thumb)];
+  if (p === 'recipes') return [...base, ...topCards()];
   if (p.startsWith('recipe-')) { const r = recipe(p.slice(7)); return [...base, 'img/torn1.webp', 'img/sign1.webp', 'img/belt1.webp', 'img/paper.webp', ...(r ? [photo(r), ...r.ing.slice(0, 8).map(([i, , n]) => info(i, n).img)] : [])]; }
   if (p === 'reels') return [...base, ...topReels().map(x => small(x.img))];
   if (['cuisines', 'add', 'signin', 'wall'].includes(p)) return [...base, 'img/paper.webp'];
   return [...base, 'img/tray1.webp', 'img/sign1.webp', 'img/receipt.webp', 'img/belt1.webp', ...(slim ? [] : ['img/ring1.webp']), ...stockPics().slice(0, slim ? 16 : 28)];
 }
+/* what every page shares: both walls, the pantry with everything on its shelves, the paper. It comes in behind the loading screen too, so no page starts half dressed */
+const quickLine = () => { const n = navigator.connection; return !(n?.saveData || /2g/.test(n?.effectiveType || '')); };
+const sharedPics = () => [WALL1, 'img/wall3.webp', ...DOORS, 'img/strip.webp', ...stock().flatMap(i => { const f = info(i); return [f.img, f.jar && `img/${f.jar[0]}.webp`]; }), 'img/paper.webp', 'img/sign1.webp', 'img/torn1.webp', 'img/belt1.webp', ...topCards()];
+const FACES = ['400 20px Anton', '400 20px "Gasoek One"', '400 16px Archivo', '600 16px Archivo', '400 15px "DM Mono"', '500 15px "DM Mono"', '400 20px "Nanum Pen Script"'];
+/* the pantry is put up once behind the finished pan, so the browser has already drawn its doors, walls and jars when somebody opens it */
+async function dressRehearsal() {
+  if (page() === 'pantry') return; const p = $('#pantry'), next = () => new Promise(r => requestAnimationFrame(r)), g = document.createElement('div');
+  try { g.className = 'wallpage'; g.style.cssText = 'position:fixed;inset:0'; document.body.append(g); p.hidden = false; drawPantry(); middle(); hinge(0); await next(); await next(); anims.forEach(a => { a.currentTime = 2400; }); await next(); await next(); } finally { g.remove(); resetPantry(); p.hidden = true; }
+}
 /* once somebody is in, the pictures the other pages share are fetched quietly, one at a time. Not on a very slow line or when saving data */
 async function restOfPics() {
-  const n = navigator.connection; if (n?.saveData || /2g/.test(n?.effectiveType || '')) return;
-  const all = [...DOORS, ...stock().flatMap(i => { const f = info(i); return [f.img, f.jar && `img/${f.jar[0]}.webp`]; }), 'img/wood.webp', 'img/wall3.webp', 'img/paper.webp', 'img/belt1.webp', 'img/torn1.webp', 'img/sign1.webp', 'img/cream.webp', WALL1, 'img/tray1.webp', 'img/receipt.webp', ...recipes().slice(0, 12).map(thumb)];
+  if (!quickLine()) return;
+  const all = [...topReels().map(x => small(x.img)), ...DOORS, ...stock().flatMap(i => { const f = info(i); return [f.img, f.jar && `img/${f.jar[0]}.webp`]; }), 'img/wood.webp', 'img/wall3.webp', 'img/paper.webp', 'img/belt1.webp', 'img/torn1.webp', 'img/sign1.webp', 'img/cream.webp', WALL1, 'img/tray1.webp', 'img/receipt.webp', ...recipes().slice(0, 12).map(thumb)];
   for (const u of all) await warm(u);
   if (view !== 'cuisines') await mapKit();
 }
 async function openUp(d) {
   const lid = window.lid, set = f => { if (lid) lid.p = Math.max(lid.p, f); }, left = () => Math.max(400, 8000 - performance.now()), wait = ms => new Promise(r => setTimeout(r, ms));
   const kitchen = LIVE && !pulledOnce ? Promise.race([new Promise(r => { const k = setInterval(() => { if (pulledOnce) { clearInterval(k); r(); } }, 60); setTimeout(() => { clearInterval(k); r(); }, 3000); })]) : Promise.resolve();
-  const go1 = async list => { let n = 0; await Promise.race([Promise.all(list.map(u => warm(u).then(() => set(++n / (list.length + 1))))), wait(left())]); };
-  try { await go1([...new Set(firstPics().filter(Boolean))]); await Promise.race([Promise.all([kitchen, document.fonts?.ready]), wait(Math.min(3000, left()))]); await go1([...new Set(firstPics().filter(Boolean))]); } catch {}
-  try { await lid?.full(); } catch {}
+  const go1 = async (list, from, to) => { let n = 0; await Promise.race([Promise.all(list.map(u => warm(u).then(() => set(from + (to - from) * ++n / (list.length + 1))))), wait(left())]); }, some = l => [...new Set(l.filter(Boolean))];
+  try { await go1(some(firstPics()), 0, .7); await Promise.race([Promise.all([kitchen, ...FACES.map(f => document.fonts?.load(f)), document.fonts?.ready]), wait(Math.min(3000, left()))]); await go1(some(firstPics()), .7, .75); if (quickLine()) await go1(some(sharedPics()), .75, .98); } catch {}
+  try { await lid?.full(); await dressRehearsal(); } catch {}
   boot(d); setTimeout(() => requestAnimationFrame(() => lid?.open().catch(() => $('#load')?.remove())), 90);   // the page's first paint is heavy, so it happens behind the finished pan
   setTimeout(() => restOfPics().catch(() => {}), 1200);
 }
