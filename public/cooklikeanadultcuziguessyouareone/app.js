@@ -1624,10 +1624,10 @@ let wallMonth = '';
 function drawCollage(from = 0) {
   const every = wallList(), late = fresh && every.find(p => p.id === fresh); fresh = null; const ms = [...new Set(every.map(p => p.w.d.slice(0, 7)))]; if (late) wallMonth = late.w.d.slice(0, 7); if (!ms.includes(wallMonth)) wallMonth = ms[0] || '';
   const all = every.filter(p => p.w.d.startsWith(wallMonth)), newest = wallMonth === ms[0], yr = iso().slice(0, 4), months = ms.map(m => ({ m, on: m === wallMonth, n: every.filter(p => p.w.d.startsWith(m)).length, name: new Date(m + '-15T12:00').toLocaleDateString('en-GB', { month: 'long' }) + (m.startsWith(yr) ? '' : ' ' + m.slice(0, 4)) })); $('#wall').innerHTML = '<div id="collage"></div>';
-  const done = recipes().map(r => [r.name, cooked(r.id)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]), next = recipes().filter(r => marks(r.id).want).map(r => r.name), shown = late && !calm ? all.filter(p => p !== late) : all;
+  const done = recipes().map(r => [r.name, cooked(r.id)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]), next = recipes().filter(r => marks(r.id).want).map(r => r.name), shown = late && !calm && !boardWall.phone.matches ? all.filter(p => p !== late) : all;
   board = boardWall($('#collage'), shown, { title: 'Cooked by you', months, turn: m => { const d = ms.indexOf(m) > ms.indexOf(wallMonth) ? 1 : -1; if (m === wallMonth) return; const go = () => { if (view !== 'wall') return; wallMonth = m; drawCollage(d); scrollTo(0, 0); }; if (calm) go(); else $('#collage .wbd').animate([{ transform: 'none' }, { transform: `translateX(${-d * 105}%) rotate(${-d * 2}deg)` }], { duration: 300, easing: 'cubic-bezier(.6,0,.9,.5)', fill: 'forwards' }).onfinish = go; }, tallies: newest ? done : [], next: newest ? next : [], open: lookAt, add: () => snapPanel(), moved: (id, x) => { const w = get('w-' + id); if (!w) return; const n = { ...w, ...x }; for (const k in x) if (x[k] == null) delete n[k]; put('w-' + id, n); } });
   if (from && !calm) $('#collage .wbd').animate([{ transform: `translateX(${from * 105}%) rotate(${from * 2}deg)` }, { transform: `translateX(${-from * 1.2}%)`, offset: .75 }, { transform: 'none' }], { duration: 620, easing: 'cubic-bezier(.15,.8,.3,1)' });
-  $('#collage .mth[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  const on = $('#collage .mth[aria-current]'), bar = on?.parentElement; if (bar) bar.scrollLeft = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;   // only the row of months moves: scrollIntoView also pushed the whole board sideways
   if (every.some(p => p.w.demo)) $('#collage').insertAdjacentHTML('beforeend', '<button type="button" class="line nodemo" data-nodemo>Take the example pictures down</button>');
   if (late && !calm) setTimeout(() => view === 'wall' && board.print(late), 350);
 }
@@ -1772,7 +1772,7 @@ function refresh() {                                     // something changed un
   if (view === 'reels') { if (document.activeElement?.id === 'rfind') drawReelWall(); else drawReels(); }
   if (view === 'recipe') drawRecipe(); if (view === 'wall') drawCollage(); if (view) drawDock();
 }
-let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (view === 'tray') drawHome(); if (view === 'pantry') { drawPantry(); } if (view === 'recipe') drawRecipe(); if (view === 'signin' && !$('#signin').contains(document.activeElement)) drawSeat(); }, 120); });
+let rz, wideWas = innerWidth; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (view === 'tray') drawHome(); if (view === 'pantry') { drawPantry(); } if (view === 'recipe') drawRecipe(); if (view === 'wall' && innerWidth !== wideWas) drawCollage(); wideWas = innerWidth; if (view === 'signin' && !$('#signin').contains(document.activeElement)) drawSeat(); }, 120); });
 addEventListener('hashchange', () => { if ($('#panel').querySelector('#chat')) { go(); return; } shut(); go(); });
 
 /* a new version of the page keeps the tray, the step and the running timers */
