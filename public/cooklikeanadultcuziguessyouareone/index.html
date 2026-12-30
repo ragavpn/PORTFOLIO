@@ -19,7 +19,7 @@
 <body>
 <div id="load" role="status" aria-label="Loading"><style>#load{position:fixed;inset:0;z-index:99;background:#1D1A18;transition:opacity .4s;animation:loadgone .4s 14s forwards}#load.up{opacity:0;pointer-events:none}#load.open{background:none;pointer-events:none}#load canvas{position:absolute;inset:0;width:100%;height:100%}#load .egg{inset:auto;left:50%;top:50%;width:240px;height:240px;margin:-120px}@media(min-width:821px){#load .egg{width:300px;height:300px;margin:-150px}}@keyframes loadgone{to{opacity:0;visibility:hidden}}</style><noscript><style>#load{display:none}</style></noscript><canvas></canvas><canvas class="egg"></canvas></div>
 <script>
-/* the loading animation: a yolk, dots that melt into an egg and a pan as the pictures arrive, then the yolk floods the screen as a grid of melting dots and opens onto the page. Plain 2D canvas, no WebGL */
+/* the loading animation: a yolk, dots that melt into an egg and a pan as the pictures arrive, then the yolk opens onto the page and a grid of melting holes spreads from it until the dark is gone. Plain 2D canvas, no WebGL */
 window.lid = (() => {
   const box = document.getElementById('load'), [big, egg] = box.querySelectorAll('canvas'), bg = big.getContext('2d'), eg = egg.getContext('2d');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, me = { p: 0 }, T0 = performance.now();
@@ -43,7 +43,7 @@ window.lid = (() => {
     }
     eg.putImageData(pic, 0, 0);
   }
-  /* the flood: one cheap repeating field, cut higher or lower by how far the wave has come */
+  /* the way out: one cheap repeating field, cut higher or lower by how far the wave has come */
   let W, H, K, img, px, cx, cy, sx, sy, dx, dy, far, pal, finer = 1;
   function size() {
     const w = box.clientWidth || innerWidth, h = box.clientHeight || innerHeight, s = Math.min(devicePixelRatio || 1, Math.sqrt(480000 / (w * h))) * finer;
@@ -51,19 +51,21 @@ window.lid = (() => {
     K = 6.28319 / Math.max(92, Math.min(156, Math.min(w, h) * .19)) / s; far = Math.hypot(W, H) / 2;
     const row = (n, f) => Float32Array.from({ length: n }, (_, i) => f(i + .5 - n / 2));
     cx = row(W, v => Math.cos(v * K)); cy = row(H, v => Math.cos(v * K)); sx = row(W, v => .2 * Math.sin(v * K)); sy = row(H, v => -Math.sin(v * K)); dx = row(W, v => v * v); dy = row(H, v => v * v);
-    const stops = [[0, 197, 49, 27], [.1, 226, 92, 130], [.2, 62, 104, 232], [.31, 200, 219, 82], [.42, 239, 178, 43], [9, 239, 178, 43]], soft = K * .9;
+    const stops = [[0, 239, 178, 43], [.12, 239, 178, 43], [.2, 200, 219, 82], [.3, 62, 104, 232], [.4, 197, 49, 27], [.52, 29, 26, 24], [9, 29, 26, 24]], soft = K * .9;
     pal = Uint32Array.from({ length: 640 }, (_, i) => { const m = i / 256; let j = 0; while (stops[j + 1][0] <= m) j++; const A = stops[j], B = stops[j + 1], t = (m - A[0]) / (B[0] - A[0]), c = n => Math.round(A[n] + (B[n] - A[n]) * t); return i ? (Math.round(cl(m / soft) * 255) << 24 | c(3) << 16 | c(2) << 8 | c(1)) >>> 0 : 0; });
   }
-  function wave(t, opening) {
+  let slow = false;
+  function wave(t) {
+    if (slow && finer > .5) { finer *= .75; size(); }        // resizing empties the canvas, so it happens just before a redraw
     const t0 = performance.now(), wide = far * .6, r = ease(t) * .5 + t * .5, reach = r * (far + wide);
     for (let y = 0, o = 0; y < H; y++) { const a = cy[y], b = sy[y], c = dy[y];
       for (let x = 0; x < W; x++, o++) {
         let s = (reach - Math.sqrt(dx[x] + c)) / wide; s = s < 0 ? 0 : s > 1 ? 1 : s;
-        const m = cx[x] * a + sx[x] * b + (opening ? 1.5 - 2.52 * s : 2.52 * s - 1.02);
+        const m = 1.75 - 2.78 * s - cx[x] * a - sx[x] * b;
         px[o] = m <= 0 ? 0 : pal[m > 2.49 ? 639 : m * 256 | 0];
       } }
     bg.putImageData(img, 0, 0);
-    if (performance.now() - t0 > 15 && finer > .5) { finer *= .75; size(); }
+    slow = performance.now() - t0 > 15;
   }
   const run = (ms, f) => new Promise(done => { const s = performance.now(); (function go(now) { const t = cl((now - s) / ms); f(t); t < 1 ? requestAnimationFrame(go) : done(); })(s); });
   /* the egg follows the real progress, but never quicker than this */
@@ -75,16 +77,12 @@ window.lid = (() => {
     drawEgg(q, 13 * pop(t / 420) + Math.sin(t / 190) * 1.1, 1);
     q >= 1 ? ready() : requestAnimationFrame(step);
   })(T0);
-  me.flood = async () => {
-    me.p = 1; await whole; if (calm) return; size();
-    await run(260, t => drawEgg(1, 13 - t * 2, 1 - ease(t)));
-    await run(950, t => { wave(t); if (t > .35) egg.hidden = true; });
-    box.style.background = '#EFB22B';
-  };
+  me.full = () => { me.p = 1; return whole; };
   me.open = async () => {
     if (calm) { box.classList.add('up'); setTimeout(() => box.remove(), 450); return; }
-    wave(0, true); box.style.background = ''; box.classList.add('open');
-    await run(900, t => wave(t, true)); box.remove();
+    size(); wave(0); box.classList.add('open');
+    await run(260, t => drawEgg(1, 13 - t * 2, 1 - ease(t)));
+    await run(1150, t => { wave(.08 + .92 * t); if (t > .03) egg.hidden = true; }); box.remove();
   };
   return me;
 })();

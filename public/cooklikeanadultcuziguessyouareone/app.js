@@ -1809,8 +1809,8 @@ async function openUp(d) {
   const kitchen = LIVE && !pulledOnce ? Promise.race([new Promise(r => { const k = setInterval(() => { if (pulledOnce) { clearInterval(k); r(); } }, 60); setTimeout(() => { clearInterval(k); r(); }, 3000); })]) : Promise.resolve();
   const go1 = async list => { let n = 0; await Promise.race([Promise.all(list.map(u => warm(u).then(() => set(++n / (list.length + 1))))), wait(left())]); };
   try { await go1([...new Set(firstPics().filter(Boolean))]); await Promise.race([Promise.all([kitchen, document.fonts?.ready]), wait(Math.min(3000, left()))]); await go1([...new Set(firstPics().filter(Boolean))]); } catch {}
-  try { await lid?.flood(); } catch {}
-  boot(d); setTimeout(() => requestAnimationFrame(() => lid?.open().catch(() => $('#load')?.remove())), 90);   // the page's first paint is heavy, so it happens behind the yellow
+  try { await lid?.full(); } catch {}
+  boot(d); setTimeout(() => requestAnimationFrame(() => lid?.open().catch(() => $('#load')?.remove())), 90);   // the page's first paint is heavy, so it happens behind the finished pan
   setTimeout(() => restOfPics().catch(() => {}), 1200);
 }
 catchShare();
