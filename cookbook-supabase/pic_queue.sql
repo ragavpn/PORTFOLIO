@@ -3,7 +3,7 @@
 create table if not exists public.pic_queue (
   doc_id text primary key check (char_length(doc_id) between 3 and 120),
   dish text not null check (char_length(dish) between 3 and 600),
-  style text not null default 'pan' check (style in ('pan', 'plate', 'glass')),
+  style text not null default 'pan' check (style in ('pan', 'plate', 'glass', 'bowl')),
   status text not null default 'waiting' check (status in ('waiting', 'making', 'done', 'failed')),
   tries int not null default 0,
   note text,
