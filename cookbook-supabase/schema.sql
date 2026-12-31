@@ -4,7 +4,8 @@
 create table if not exists public.docs (
   id text primary key check (char_length(id) between 3 and 120),
   data jsonb not null,
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  created_at timestamptz not null default now()   -- when it came to the site; the sort button reads this
 );
 alter table public.docs enable row level security;
 

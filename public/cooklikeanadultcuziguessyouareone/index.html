@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>/* a reel from Instagram's Share menu goes to the small page that sends it and closes again */if(/[?&]share_(url|text|title)=/.test(location.search))location.replace((location.pathname.endsWith("/")?"":location.pathname+"/")+"share.html"+location.search)</script>
 <script>/* pictures are found relative to this folder, so the address needs its last slash */if(!location.pathname.endsWith("/"))history.replaceState(null,"",location.pathname+"/"+location.search+location.hash)</script>
 <link rel="icon" type="image/png" sizes="96x96" href="app/tab-96.png">
 <link rel="icon" type="image/png" sizes="48x48" href="app/tab-48.png">

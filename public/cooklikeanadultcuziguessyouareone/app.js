@@ -12,6 +12,8 @@ const clamp = (a, x, b) => Math.max(a, Math.min(b, x));
 const KEY = 'belt-and-bowl';
 let docs = {};
 try { docs = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+let added = {};                                         // recipe -> when it came to the site, kept by the database
+try { added = JSON.parse(localStorage.getItem(KEY + '-added')) || {}; } catch {}
 /* the live site: everyone reads the cookbook, only its owner, signed in, can change it (the database checks that too) */
 const LIVE = !!window.BB;
 if (LIVE) docs = { ...(typeof MINE === 'object' ? MINE : {}), ...Object.fromEntries(Object.entries(docs).filter(([k]) => k.startsWith('c-'))) };
@@ -19,10 +21,10 @@ const mineOnly = id => LIVE && !id.startsWith('c-');
 let coll = null, waiting = {}, chain = {};
 const get = id => docs[id];
 const ofKind = k => Object.keys(docs).filter(i => i.startsWith(k + '-')).map(i => [i.slice(2), docs[i]]);
-function mirror() { try { localStorage.setItem(KEY, JSON.stringify(docs)); } catch {} }
+function mirror() { try { localStorage.setItem(KEY, JSON.stringify(docs)); localStorage.setItem(KEY + '-added', JSON.stringify(added)); } catch {} }
 function put(id, val) {
   if (mineOnly(id) && !BB.owner) return false;
-  if (val === null) delete docs[id]; else docs[id] = val;
+  if (val === null) { delete docs[id]; delete added[id]; } else { docs[id] = val; if (id.startsWith('r-')) added[id] ||= Date.now(); }
   mirror(); waiting[id] = val; push(id);
 }
 function push(id) {
@@ -79,17 +81,17 @@ async function connectLive() {
     if (BB.owner) { Object.keys(waiting).forEach(push); if (!was) pull(true); }
     if (was !== BB.owner) { refresh(); drawDock(); }
     if (view === 'signin') drawSeat();
-    if (e && !BB.owner) localStorage.removeItem(SHARED); else if (BB.owner && !was) sendShared();
+    if (e && !BB.owner) localStorage.removeItem(SHARED); else if (BB.owner && !was) { sendShared(); if (pulledOnce) reelNews(); }
   };
   const { data } = await sb.auth.getSession(); await who(data.session); if (!BB.owner) sendShared();
   sb.auth.onAuthStateChange((ev, s) => { if (ev !== 'INITIAL_SESSION') setTimeout(() => who(s), 0); });
-  await pull(true); addEventListener('focus', () => pull());
+  await pull(true); reelNews(); addEventListener('focus', () => { pull(); reelNews(); });
 }
 let pulled = 0, pulledOnce = false;
 async function pull(now) { try { await pullDocs(now); } finally { if (!pulledOnce) { pulledOnce = true; if (view === 'recipe' && !recipe(cur)) location.hash = 'recipes'; else if (view === 'recipe') drawRecipe(); } } }
 async function pullDocs(now) {
   if (!now && Date.now() - pulled < 20000) return; pulled = Date.now();
-  const { data, error } = await BB.sb.from('docs').select('id,data');
+  const { data, error } = await BB.sb.from('docs').select('id,data,created_at');
   if (error) return;
   if (!data.length) { // a new database: the owner's first sign-in fills it with the cookbook as it ships
     if (!BB.owner) return;
@@ -100,8 +102,9 @@ async function pullDocs(now) {
   const next = {}; data.forEach(r => { next[r.id] = r.data; });
   for (const id in docs) if (id.startsWith('c-')) next[id] = docs[id];
   for (const id in waiting) { if (waiting[id] === null) delete next[id]; else next[id] = waiting[id]; }
-  const same = JSON.stringify(sorted(next)) === JSON.stringify(sorted(docs));
-  docs = next; mirror(); if (!same) refresh();
+  const dates = {}; data.forEach(r => { if (r.id.startsWith('r-') && r.created_at) dates[r.id] = Date.parse(r.created_at); });
+  const same = JSON.stringify(sorted(next)) === JSON.stringify(sorted(docs)) && (!(sortBy.recipes || sortBy.reels) || JSON.stringify(added) === JSON.stringify({ ...added, ...dates }));
+  added = { ...added, ...dates }; docs = next; mirror(); if (!same) refresh();
 }
 /* anyone else who signs in or asks for an account lands here */
 function waitlist(email = '', name = '') {
@@ -270,7 +273,7 @@ const LOGO = '<div class="logo">Cook like<br>an adult<small>cuz i guess you are 
 const SKINS = i => 'c' + (i + (i >> 2)) % 4;                 // neighbours never share a colour
 
 let toastT;
-function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 2600); }
+function toast(t, ms = 2600) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), ms); }
 
 /* ================= home: belt, tray, whip ================= */
 let tray = [], beltItems = [], spin = 0, speed = 0, L = {}, whip = 0, landed = null;
@@ -677,7 +680,7 @@ function drawRecipes() {
   const all = recipes(), rush = rescues().length;
   const count = { star: 0, want: 0, tried: 0 }; all.forEach(r => { const m = marks(r.id); for (const k in count) if (m[k]) count[k]++; });
   const tabs = [['all', 'All'], ['star', 'Starred', count.star], ['want', 'Want to try', count.want], ['tried', 'Tried it', count.tried], ['soon', 'Use it up', rush]];
-  $('#recipes').innerHTML = `<div class="wrap"><header class="top"><h1 class="rough">Recipes</h1>${findBox('find', query, 'Dish, cuisine or ingredient', 'Search recipes')}</header><div class="fbar"><div class="tabs" role="group" aria-label="Show">${tabs.map(([k, n, c]) => `<button type="button" class="tab" data-tab="${esc(k)}" aria-pressed="${tab === k}">${esc(n)}${c ? `<b class="cnt" aria-label="${c} recipe${c === 1 ? '' : 's'}">${c}</b>` : ''}</button>`).join('')}</div><div class="under">${cuiBtn('recipes')}${tab === 'tried' && count.tried > 1 ? `<button type="button" class="tab2" data-order>${most ? 'Most cooked first' : 'Least cooked first'} <span aria-hidden="true">${most ? '&#8595;' : '&#8593;'}</span></button>` : ''}${picking ? '' : '<button type="button" class="tab2" data-mergeon>Merge dishes</button>'}</div></div><div id="rcards"></div></div>${tab === 'all' && !picking ? '<button type="button" class="surp" data-surprise>surprise me <span aria-hidden="true">&#10038;</span></button>' : ''}`;
+  $('#recipes').innerHTML = `<div class="wrap"><header class="top"><h1 class="rough">Recipes</h1>${findBox('find', query, 'Dish, cuisine or ingredient', 'Search recipes')}</header><div class="fbar"><div class="tabs" role="group" aria-label="Show">${tabs.map(([k, n, c]) => `<button type="button" class="tab" data-tab="${esc(k)}" aria-pressed="${tab === k}">${esc(n)}${c ? `<b class="cnt" aria-label="${c} recipe${c === 1 ? '' : 's'}">${c}</b>` : ''}</button>`).join('')}</div><div class="under">${sortBtn('recipes')}${cuiBtn('recipes')}${tab === 'tried' && count.tried > 1 ? `<button type="button" class="tab2" data-order>${most ? 'Most cooked first' : 'Least cooked first'} <span aria-hidden="true">${most ? '&#8595;' : '&#8593;'}</span></button>` : ''}${picking ? '' : '<button type="button" class="tab2" data-mergeon>Merge dishes</button>'}</div></div><div id="rcards"></div></div>${tab === 'all' && !picking ? '<button type="button" class="surp" data-surprise>surprise me <span aria-hidden="true">&#10038;</span></button>' : ''}`;
   drawWall(); drawPickBar();
 }
 function drawWall() {
@@ -685,16 +688,17 @@ function drawWall() {
   const save = tab === 'soon' && rescues();
   if (save) rs = save.map(x => x.r); else if (tab !== 'all') rs = rs.filter(r => marks(r.id)[tab]);
   const any = rs.length; if (cuiPick.recipes) rs = rs.filter(r => cuiOf(r) === cuiPick.recipes); if (q) rs = rs.filter(r => (r.name + ' ' + r.cui + ' ' + cuiOf(r) + ' ' + r.ing.map(([i, , n]) => info(i, n).n).join(' ')).toLowerCase().includes(q));
-  if (tab === 'tried') rs.sort((a, b) => (cooked(b.id) - cooked(a.id)) * (most ? 1 : -1) || a.name.localeCompare(b.name)); now = rs;
-  let h = save && any ? `<p class="note" style="margin:4px 0 0">Ordered by what goes off first: ${esc(andList(runningOut().filter(([, d]) => d >= 0).map(x => x[0])))}.</p>` : '';
+  if (tab === 'tried') rs.sort((a, b) => (cooked(b.id) - cooked(a.id)) * (most ? 1 : -1) || a.name.localeCompare(b.name));
+  const dated = sortBy.recipes; if (dated) rs = rs.map(r => [r, cameIn(r)]).sort(byDate(dated)).map(x => x[0]); now = rs;
+  let h = save && any && !dated ? `<p class="note" style="margin:4px 0 0">Ordered by what goes off first: ${esc(andList(runningOut().filter(([, d]) => d >= 0).map(x => x[0])))}.</p>` : '';
   const EMPTY = { star: ['No stars yet', 'Tap the star on any recipe to keep it here.'], want: ['Nothing on the wish pile', 'Open a recipe and choose Want to try.'], tried: ['Nothing cooked yet', 'Finish a recipe and stamp it Tried it.'], soon: ['Nothing is about to go off', 'Add use-by dates in the pantry and dishes show up here in time.'] };
   if (!rs.length) { const [a, b] = any ? ['No match', 'Try a dish, a cuisine or one ingredient, or take the cuisine filter off.'] : EMPTY[tab]; h += `<div class="empty"><h2>${a}</h2><p>${b}</p>${any ? '' : '<button type="button" class="lime" data-tab="all">See all recipes</button>'}</div>`; }
-  else if (tab === 'all' && !q) { rs.sort((a, b) => cuiOf(a).localeCompare(cuiOf(b))); h += `<div class="cards">${rs.map((r, i) => `<div><h2 class="cuis">${esc(cuiOf(r))}</h2>${card(r, i)}</div>`).join('')}</div>`; }
+  else if (tab === 'all' && !q && !dated) { rs.sort((a, b) => cuiOf(a).localeCompare(cuiOf(b))); h += `<div class="cards">${rs.map((r, i) => `<div><h2 class="cuis">${esc(cuiOf(r))}</h2>${card(r, i)}</div>`).join('')}</div>`; }
   else h += `<div class="cards" style="margin-top:12px">${rs.map(card).join('')}</div>`;
   $('#rcards').innerHTML = h + (tab === 'all' && !ofKind('r').length ? '<p class="note">These are sample recipes with sample reel counts. Yours replace them once your saved reels are in.</p>' : '');
 }
 $('#recipes').addEventListener('input', e => { if (e.target.id === 'find') { query = e.target.value; drawWall(); } });
-$('#recipes').addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return; if ('order' in t.dataset) { most = !most; drawRecipes(); $('[data-order]').focus({ preventScroll: true }); } if (t.dataset.tab) { tab = t.dataset.tab; const x = $('.tabs').scrollLeft; drawRecipes(); $('.tabs').scrollLeft = x; } });
+$('#recipes').addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return; if ('order' in t.dataset) { most = !most; sortBy.recipes = 0; drawRecipes(); $('[data-order]').focus({ preventScroll: true }); } if (t.dataset.tab) { tab = t.dataset.tab; const x = $('.tabs').scrollLeft; drawRecipes(); $('.tabs').scrollLeft = x; } });
 
 /* ================= one recipe ================= */
 let cur = null, step = 0;
@@ -1071,7 +1075,7 @@ function catchShare() {
   if (!['share_url', 'share_text', 'share_title'].some(k => q.has(k))) return;
   const link = said.match(/https?:\/\/(?:www\.)?instagram\.com\/[^\s"'<>]+/i)?.[0];
   if (LIVE && link) try { localStorage.setItem(SHARED, JSON.stringify({ url: link, at: Date.now() })); } catch {}
-  history.replaceState(null, '', location.pathname + '#add');   // so a refresh never sends it twice
+  history.replaceState(null, '', location.pathname);            // so a refresh never sends it twice
   if (!link) setTimeout(() => toast('No Instagram link came with that'), 400);
 }
 let sharing = false;
@@ -1082,8 +1086,21 @@ async function sendShared() {
   if (Date.now() - s.at > 864e5) { localStorage.removeItem(SHARED); return; }
   if (!BB.owner) { if (location.hash !== '#signin') location.hash = 'signin'; toast('Sign in and your reel goes straight in'); return; }
   sharing = true; localStorage.removeItem(SHARED);
-  if (location.hash !== '#add') { location.hash = 'add'; await new Promise(y => setTimeout(y, 60)); }
-  try { const r = await reelGo({ action: 'start', url: s.url }, 'Got your reel. This takes two or three minutes'); if (r.error && $('#reelurl')) $('#reelurl').value = s.url; } finally { sharing = false; }
+  try { const r = await reelGo({ action: 'start', url: s.url }, 'Got your reel. The recipe is ready in two or three minutes'); if (r.error && r.error !== 'not_owner') { location.hash = 'add'; setTimeout(() => { if ($('#reelurl')) $('#reelurl').value = s.url; }, 120); } } finally { sharing = false; }
+}
+/* what became of the reels shared since the last visit, said once: shared reels are made in the background, so this is
+   where the cook hears that one is in, or that its caption had no method */
+let newsAt = 0;
+async function reelNews() {
+  if (!LIVE || !BB.owner || Date.now() - newsAt < 20000) return; newsAt = Date.now();
+  const jobs = (await BB.reelJobs()).filter(j => ['done', 'no_method', 'failed'].includes(j.status)), K = KEY + '-told', key = j => j.id + j.status;
+  let told = null; try { told = JSON.parse(localStorage.getItem(K)); } catch {}
+  try { localStorage.setItem(K, JSON.stringify(jobs.map(key))); } catch {}
+  const news = told ? jobs.filter(j => !told.includes(key(j))) : []; if (!news.length || view === 'add') return;
+  await (window.lid?.gone || Promise.resolve());
+  const stuck = news.filter(j => j.status !== 'done'), names = news.map(j => j.status === 'done' && j.doc_id && recipe(j.doc_id.replace(/^r-/, ''))?.name).filter(Boolean);
+  if (stuck.length) toast(stuck[0].status === 'no_method' ? 'A shared reel has no method in its caption. Paste it on the Add page' : 'A shared reel didn\u2019t work. Try it again on the Add page', 6000);
+  else if (names.length) toast(names.length > 1 ? `${names.length} new recipes are in from your reels` : `${names[0]} is in the cookbook`, 5000);
 }
 /* ---- the install popup, on phones only. It drops in at the top middle of the tray page, and after five seconds runs like
    a drop of liquid into a round button beside the account one. Tapping the button pours it back out. The dark shape is
@@ -1454,6 +1471,22 @@ document.addEventListener('click', e => {
   const w = e.target.closest('[data-watch]'); if (w) return reelsOf(w.dataset.watch);
   if (e.target.closest('[data-surprise]')) surprise(view === 'reels');
 });
+/* ---- one small button on Recipes and Reels: sort by the day a dish came to the site. 0 is the page's own order, -1 newest first, 1 oldest first.
+   The first cookbook came in all at once, so inside that day the order is the one the reels were saved in on Instagram. ---- */
+const sortBy = { recipes: 0, reels: 0 }, SAVED = Object.fromEntries(REELS.map((r, i) => [r[0], i])), FIRST = Date.parse('2026-12-27T16:32:19Z');
+const cameIn = r => [added['r-' + r.id] || FIRST, Math.max(-1, ...(r.src || []).map(s => SAVED[codeOf(s[2])] ?? -1))];
+const byDate = way => ([, a], [, b]) => (Math.abs(a[0] - b[0]) > 60000 ? a[0] - b[0] : b[1] - a[1]) * way;
+const sortBtn = where => { const w = sortBy[where]; return `<span class="srt ${w ? 'on' : ''}"><button type="button" class="srtb" data-srt="${where}" aria-expanded="false" aria-label="Sort"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button><span class="srtpop" role="group" aria-label="Sort by" hidden><button type="button" data-srton="${where}" aria-pressed="${!!w}">Date added</button><button type="button" data-srtway="${where}" aria-label="${w > 0 ? 'Oldest first' : 'Newest first'}. Turn it around"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="square"><path d="${w > 0 ? 'M12 20V5M6 11l6-6 6 6' : 'M12 4v15M6 13l6 6 6-6'}"/></svg></button></span></span>`; };
+document.addEventListener('click', e => {
+  const b = e.target.closest('.srt button'), d = b?.dataset;
+  document.querySelectorAll('.srtpop:not([hidden])').forEach(p => { if (p.parentNode !== b?.parentNode && !p.contains(b)) { p.hidden = true; p.previousSibling.setAttribute('aria-expanded', false); } });
+  if (!b) return;
+  if (d.srt) { const p = b.nextSibling; p.hidden = !p.hidden; b.setAttribute('aria-expanded', !p.hidden); return; }
+  const where = d.srton || d.srtway, was = sortBy[where]; sortBy[where] = d.srton ? (was ? 0 : -1) : was ? -was : -1;
+  if (where === 'reels') { if (!was) rGroup = ''; else if (!sortBy.reels) rGroup = 'cui'; drawReels(); } else drawRecipes();   // a list by date has no groups, until one is picked again
+  const s = $(`#${where} .srt`); s.querySelector('.srtpop').hidden = false; s.firstChild.setAttribute('aria-expanded', true); s.querySelector(d.srton ? '[data-srton]' : '[data-srtway]').focus({ preventScroll: true });
+});
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; const p = document.querySelector('.srtpop:not([hidden])'); if (p) { p.hidden = true; p.previousSibling.setAttribute('aria-expanded', false); p.previousSibling.focus({ preventScroll: true }); } });
 /* the search box, with a way out */
 const findBox = (id, v, hint, label) => `<div class="find ${v ? 'has' : ''}"><input id="${id}" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="${hint}" aria-label="${label}" value="${esc(v)}"><button type="button" class="fx" data-clear="${id}" aria-label="Clear the search">&#215;</button></div>`;
 document.addEventListener('input', e => e.target.closest('.find')?.classList.toggle('has', !!e.target.value));
@@ -1481,13 +1514,14 @@ function drawReels() {
   const all = reels(), n = k => all.filter(x => x.st === k).length;
   $('#reels').innerHTML = `<div class="rwrap"><header class="rtop"><h1 class="rough">Reels</h1>${findBox('rfind', rq, 'dish or creator', 'Search reels')}</header>
     <div class="rbar"><div class="pills" role="group" aria-label="What the reel holds">${[['', 'everything', all.length], ...Object.entries(HOLDS).map(([k, v]) => [k, v.toLowerCase(), n(k)])].filter(x => x[2]).map(([k, v, c]) => `<button type="button" data-hold="${k}" aria-pressed="${rTab === k}">${v} <b>${c}</b></button>`).join('')}</div>
-    <div class="rsort">${cuiBtn('reels')}<label>group by <select id="rgroup">${[['cui', 'cuisine'], ['main', 'main ingredient'], ['who', 'creator'], ['', 'nothing, newest first']].map(([k, v]) => `<option value="${k}" ${rGroup === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div></div>
+    <div class="rrow">${sortBtn('reels')}<div class="rsort">${cuiBtn('reels')}<label><span>group by</span> <select id="rgroup">${[['cui', 'cuisine'], ['main', 'ingredient'], ['who', 'creator'], ['', 'nothing']].map(([k, v]) => `<option value="${k}" ${rGroup === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div></div></div>
     <div id="rwall"></div></div><button type="button" class="surp" data-surprise>surprise me <span aria-hidden="true">&#10038;</span></button>`;
   drawReelWall();
 }
 const folded = new Set(), shutOff = k => !rq.trim() && folded.has(rGroup + ':' + k);   // groups folded away; a search looks in all of them
 function drawReelWall() {
   const q = rq.trim().toLowerCase().replace(/^@/, ''), xs = reels().filter(x => (!rTab || x.st === rTab) && (!cuiPick.reels || x.cui === cuiPick.reels) && (!q || `${x.n} ${x.who} ${x.cui} ${x.main}`.toLowerCase().includes(q)));
+  if (sortBy.reels || !rGroup) { const o = new Map(xs.map(x => [x, x.c in SAVED ? [FIRST, SAVED[x.c]] : cameIn(recipe(x.id) || {})])), by = byDate(sortBy.reels || -1); xs.sort((a, b) => by([a, o.get(a)], [b, o.get(b)])); }
   if (!xs.length) { $('#rwall').innerHTML = '<div class="rnone"><h2>Nothing like that</h2><p>Try fewer words, or take a filter off.</p><button type="button" data-allreels>show every reel</button></div>'; return; }
   const g = new Map(); xs.forEach(x => { const k = rGroup ? x[rGroup] : ''; if (!g.has(k)) g.set(k, []); g.get(k).push(x); });
   let list = [...g]; if (rGroup) list.sort((a, b) => (a[0] === 'Other') - (b[0] === 'Other') || b[1].length - a[1].length || a[0].localeCompare(b[0]));

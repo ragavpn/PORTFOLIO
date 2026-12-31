@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cook</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1b44c8">
+<style>
+html{height:100%;background:#1b44c8}body{margin:0;min-height:100%;display:grid;place-items:center;font:400 22px/1.3 Anton,Impact,"Arial Narrow",sans-serif;letter-spacing:.4px;color:#F6F0E3;text-align:center}
+main{padding:24px;max-width:320px}img{width:72px;height:72px;display:block;margin:0 auto 16px}p{margin:0}a{display:inline-block;margin-top:18px;padding:12px 16px;border-radius:3px;background:#F6F0E3;color:#1D1A18;font-size:16px;text-decoration:none;text-transform:uppercase}a[hidden]{display:none}
+</style>
+</head>
+<body>
+<main><img src="app/tab-96.png" alt=""><p id="say" role="status">Sending your reel</p><a id="open" href="./" hidden>Open the cookbook</a></main>
+<script>
+/* Where Instagram's Share menu lands. It hands the link to the Supabase function "reel", then closes itself, so the phone
+   goes back to Instagram and the recipe is made in the background. A website can't take a share without opening a window
+   for a moment, so this page is kept as small as it can be. It never adds to the history: a page may only close itself
+   while it is the first one in its window. */
+(async () => {
+  const URL0 = 'https://kuejdhcdirilkotouape.supabase.co', KEY = 'sb_publishable_yHt1ozQ9Gw3H0PANVEIxHQ_yVxwZrSW', SHARED = 'belt-and-bowl-shared';
+  const say = (t, stay) => { document.getElementById('say').textContent = t; document.getElementById('open').hidden = !stay; };
+  const q = new URLSearchParams(location.search), said = ['share_url', 'share_text', 'share_title'].map(k => q.get(k)).filter(Boolean).join(' ');
+  const link = said.match(/https?:\/\/(?:www\.)?instagram\.com\/[^\s"'<>]+/i)?.[0];
+  history.replaceState(null, '', location.pathname);      // so a refresh never sends it twice
+  if (!link) return say(said ? 'No Instagram link came with that' : 'Share a reel from Instagram to add it', true);
+  const keep = () => { try { localStorage.setItem(SHARED, JSON.stringify({ url: link, at: Date.now() })); } catch {} };
+  const script = src => new Promise((y, n) => { const s = document.createElement('script'); s.src = src; s.onload = y; s.onerror = n; document.head.append(s); });
+  async function token() {
+    let s = null; try { s = JSON.parse(localStorage.getItem('sb-kuejdhcdirilkotouape-auth-token')); } catch {}
+    if (s?.access_token && s.expires_at * 1000 > Date.now() + 60000) return s.access_token;
+    if (!s) return null;
+    await script('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js');   // the sign-in has to be renewed first
+    const { data } = await supabase.createClient(URL0, KEY, { auth: { flowType: 'pkce', persistSession: true } }).auth.getSession();
+    return data.session?.access_token || null;
+  }
+  try {
+    const t = await token();
+    if (!t) { keep(); return location.replace('./#signin'); }                    // it goes in by itself after signing in
+    const res = await fetch(URL0 + '/functions/v1/reel', { method: 'POST', keepalive: true, headers: { Authorization: 'Bearer ' + t, apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'start', url: link }) });
+    const r = await res.json().catch(() => ({ error: 'http_' + res.status }));
+    if (r.error === 'not_owner') return say('Only the cook can add recipes', true);
+    if (r.error) return say(r.error === 'not_a_reel' ? 'That doesn\u2019t look like a reel link' : 'That didn\u2019t go through. Try sharing it again', true);
+    say(r.again && r.status === 'done' ? 'Already in the cookbook' : 'Got it');
+    setTimeout(() => { window.close(); setTimeout(() => say('Got it. You can go back to Instagram', true), 500); }, 250);
+  } catch { say('You look offline. Try sharing it again', true); }
+})();
+</script>
+</body>
+</html>
