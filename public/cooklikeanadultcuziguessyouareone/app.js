@@ -689,7 +689,7 @@ function drawWall() {
   if (save) rs = save.map(x => x.r); else if (tab !== 'all') rs = rs.filter(r => marks(r.id)[tab]);
   const any = rs.length; if (cuiPick.recipes) rs = rs.filter(r => cuiOf(r) === cuiPick.recipes); if (q) rs = rs.filter(r => (r.name + ' ' + r.cui + ' ' + cuiOf(r) + ' ' + r.ing.map(([i, , n]) => info(i, n).n).join(' ')).toLowerCase().includes(q));
   if (tab === 'tried') rs.sort((a, b) => (cooked(b.id) - cooked(a.id)) * (most ? 1 : -1) || a.name.localeCompare(b.name));
-  const dated = sortBy.recipes; if (dated) rs = rs.map(r => [r, cameIn(r)]).sort(byDate(dated)).map(x => x[0]); now = rs;
+  const dated = sortBy.recipes; if (dated && sortOn.recipes === 'name') rs = [...rs].sort((a, b) => byName(cardName(a), cardName(b)) * dated); else if (dated) rs = rs.map(r => [r, cameIn(r)]).sort(byDate(dated)).map(x => x[0]); now = rs;
   let h = save && any && !dated ? `<p class="note" style="margin:4px 0 0">Ordered by what goes off first: ${esc(andList(runningOut().filter(([, d]) => d >= 0).map(x => x[0])))}.</p>` : '';
   const EMPTY = { star: ['No stars yet', 'Tap the star on any recipe to keep it here.'], want: ['Nothing on the wish pile', 'Open a recipe and choose Want to try.'], tried: ['Nothing cooked yet', 'Finish a recipe and stamp it Tried it.'], soon: ['Nothing is about to go off', 'Add use-by dates in the pantry and dishes show up here in time.'] };
   if (!rs.length) { const [a, b] = any ? ['No match', 'Try a dish, a cuisine or one ingredient, or take the cuisine filter off.'] : EMPTY[tab]; h += `<div class="empty"><h2>${a}</h2><p>${b}</p>${any ? '' : '<button type="button" class="lime" data-tab="all">See all recipes</button>'}</div>`; }
@@ -1471,20 +1471,24 @@ document.addEventListener('click', e => {
   const w = e.target.closest('[data-watch]'); if (w) return reelsOf(w.dataset.watch);
   if (e.target.closest('[data-surprise]')) surprise(view === 'reels');
 });
-/* ---- one small button on Recipes and Reels: sort by the day a dish came to the site. 0 is the page's own order, -1 newest first, 1 oldest first.
+/* ---- one small button on Recipes and Reels: sort by the day a dish came to the site, or by name. 0 is the page's own order, -1 newest first or Z to A, 1 oldest first or A to Z.
    The first cookbook came in all at once, so inside that day the order is the one the reels were saved in on Instagram. ---- */
-const sortBy = { recipes: 0, reels: 0 }, SAVED = Object.fromEntries(REELS.map((r, i) => [r[0], i])), FIRST = Date.parse('2026-12-27T16:32:19Z');
+const sortBy = { recipes: 0, reels: 0 }, sortOn = { recipes: 'date', reels: 'date' }, SAVED = Object.fromEntries(REELS.map((r, i) => [r[0], i])), FIRST = Date.parse('2026-12-27T16:32:19Z');
 const cameIn = r => [added['r-' + r.id] || FIRST, Math.max(-1, ...(r.src || []).map(s => SAVED[codeOf(s[2])] ?? -1))];
 const byDate = way => ([, a], [, b]) => (Math.abs(a[0] - b[0]) > 60000 ? a[0] - b[0] : b[1] - a[1]) * way;
-const sortBtn = where => { const w = sortBy[where]; return `<span class="srt ${w ? 'on' : ''}"><button type="button" class="srtb" data-srt="${where}" aria-expanded="false" aria-label="Sort"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button><span class="srtpop" role="group" aria-label="Sort by" hidden><button type="button" data-srton="${where}" aria-pressed="${!!w}">Date added</button><button type="button" data-srtway="${where}" aria-label="${w > 0 ? 'Oldest first' : 'Newest first'}. Turn it around"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="square"><path d="${w > 0 ? 'M12 20V5M6 11l6-6 6 6' : 'M12 4v15M6 13l6 6 6-6'}"/></svg></button></span></span>`; };
+const cardName = r => (r.title || [r.name]).join(' ');      // the words on the card, so A to Z reads right down the page
+const byName = (a, b) => a.trim().localeCompare(b.trim(), 'en', { sensitivity: 'base', numeric: true });
+const wayName = (where, w) => sortOn[where] === 'name' ? (w < 0 ? 'Z to A' : 'A to Z') : w > 0 ? 'Oldest first' : 'Newest first';
+const sortBtn = where => { const w = sortBy[where]; return `<span class="srt ${w ? 'on' : ''}"><button type="button" class="srtb" data-srt="${where}" aria-expanded="false" aria-label="Sort"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button><span class="srtpop" role="group" aria-label="Sort by" hidden>${[['date', 'Date', 'Date added'], ['name', 'Name', 'Name']].map(([k, n, l]) => `<button type="button" data-srton="${where}" data-k="${k}" aria-label="${l}" aria-pressed="${!!w && sortOn[where] === k}">${n}</button>`).join('')}<button type="button" data-srtway="${where}" aria-label="${wayName(where, w)}. Turn it around"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="square"><path d="${w > 0 ? 'M12 20V5M6 11l6-6 6 6' : 'M12 4v15M6 13l6 6 6-6'}"/></svg></button></span></span>`; };
 document.addEventListener('click', e => {
   const b = e.target.closest('.srt button'), d = b?.dataset;
   document.querySelectorAll('.srtpop:not([hidden])').forEach(p => { if (p.parentNode !== b?.parentNode && !p.contains(b)) { p.hidden = true; p.previousSibling.setAttribute('aria-expanded', false); } });
   if (!b) return;
   if (d.srt) { const p = b.nextSibling; p.hidden = !p.hidden; b.setAttribute('aria-expanded', !p.hidden); return; }
-  const where = d.srton || d.srtway, was = sortBy[where]; sortBy[where] = d.srton ? (was ? 0 : -1) : was ? -was : -1;
-  if (where === 'reels') { if (!was) rGroup = ''; else if (!sortBy.reels) rGroup = 'cui'; drawReels(); } else drawRecipes();   // a list by date has no groups, until one is picked again
-  const s = $(`#${where} .srt`); s.querySelector('.srtpop').hidden = false; s.firstChild.setAttribute('aria-expanded', true); s.querySelector(d.srton ? '[data-srton]' : '[data-srtway]').focus({ preventScroll: true });
+  const where = d.srton || d.srtway, was = sortBy[where], first = k => k === 'name' ? 1 : -1;
+  if (!d.srton) sortBy[where] = was ? -was : first(sortOn[where]); else if (was && sortOn[where] === d.k) sortBy[where] = 0; else { sortOn[where] = d.k; sortBy[where] = first(d.k); }
+  if (where === 'reels') { if (!was) rGroup = ''; else if (!sortBy.reels) rGroup = 'cui'; drawReels(); } else drawRecipes();   // a sorted list has no groups, until one is picked again
+  const s = $(`#${where} .srt`); s.querySelector('.srtpop').hidden = false; s.firstChild.setAttribute('aria-expanded', true); s.querySelector(d.srton ? `[data-k=${d.k}]` : '[data-srtway]').focus({ preventScroll: true });
 });
 document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; const p = document.querySelector('.srtpop:not([hidden])'); if (p) { p.hidden = true; p.previousSibling.setAttribute('aria-expanded', false); p.previousSibling.focus({ preventScroll: true }); } });
 /* the search box, with a way out */
@@ -1521,7 +1525,8 @@ function drawReels() {
 const folded = new Set(), shutOff = k => !rq.trim() && folded.has(rGroup + ':' + k);   // groups folded away; a search looks in all of them
 function drawReelWall() {
   const q = rq.trim().toLowerCase().replace(/^@/, ''), xs = reels().filter(x => (!rTab || x.st === rTab) && (!cuiPick.reels || x.cui === cuiPick.reels) && (!q || `${x.n} ${x.who} ${x.cui} ${x.main}`.toLowerCase().includes(q)));
-  if (sortBy.reels || !rGroup) { const o = new Map(xs.map(x => [x, x.c in SAVED ? [FIRST, SAVED[x.c]] : cameIn(recipe(x.id) || {})])), by = byDate(sortBy.reels || -1); xs.sort((a, b) => by([a, o.get(a)], [b, o.get(b)])); }
+  if (sortBy.reels && sortOn.reels === 'name') xs.sort((a, b) => byName(a.n, b.n) * sortBy.reels);
+  else if (sortBy.reels || !rGroup) { const o = new Map(xs.map(x => [x, x.c in SAVED ? [FIRST, SAVED[x.c]] : cameIn(recipe(x.id) || {})])), by = byDate(sortBy.reels || -1); xs.sort((a, b) => by([a, o.get(a)], [b, o.get(b)])); }
   if (!xs.length) { $('#rwall').innerHTML = '<div class="rnone"><h2>Nothing like that</h2><p>Try fewer words, or take a filter off.</p><button type="button" data-allreels>show every reel</button></div>'; return; }
   const g = new Map(); xs.forEach(x => { const k = rGroup ? x[rGroup] : ''; if (!g.has(k)) g.set(k, []); g.get(k).push(x); });
   let list = [...g]; if (rGroup) list.sort((a, b) => (a[0] === 'Other') - (b[0] === 'Other') || b[1].length - a[1].length || a[0].localeCompare(b[0]));
