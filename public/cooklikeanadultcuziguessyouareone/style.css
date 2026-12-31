@@ -799,3 +799,6 @@ html.live body:not(.owner) [data-sug]{opacity:.5;cursor:not-allowed}
 @media(max-width:820px){#recipes .srtb{width:40px;height:38px}.rrow{width:100%}.rsort{flex:1 1 0;min-width:0;padding:1px 12px;gap:8px;font-size:14px}.rsort .cuib button,.rsort select{font-size:14px}.rsort label{min-width:0;gap:6px}.rsort select{min-width:0;max-width:100%}}
 @media(max-width:379px){.rsort label span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 @media(max-width:820px){#recipes .srtpop button,#reels .srtpop button{min-height:34px}.srtpop [data-srtway]{width:34px}}
+/* room between the filter rows and the first dishes or reels, enough for the open sort strip to sit clear of them */
+.fbar{margin-bottom:clamp(66px,5.2vw,76px)}
+@media(max-width:820px){.fbar{margin-bottom:62px}.rsec:first-child .rgrid:first-child{margin-top:72px}.rsec:first-child h2{margin-top:66px}}
