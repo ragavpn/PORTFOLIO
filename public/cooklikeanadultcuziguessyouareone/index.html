@@ -20,7 +20,7 @@
 <body>
 <div id="load" role="status" aria-label="Loading"><style>#load{position:fixed;inset:0;z-index:99;background:#1D1A18;transition:opacity .4s;animation:loadgone .4s 14s forwards}#load.up{opacity:0;pointer-events:none}#load.open{background:none;pointer-events:none}#load canvas{position:absolute;inset:0;width:100%;height:100%}#load .egg{inset:auto;left:50%;top:50%;width:240px;height:240px;margin:-120px}@media(min-width:821px){#load .egg{width:300px;height:300px;margin:-150px}}@keyframes loadgone{to{opacity:0;visibility:hidden}}</style><noscript><style>#load{display:none}</style></noscript><canvas></canvas><canvas class="egg"></canvas></div>
 <script>
-/* the loading animation: a yolk, dots that melt into an egg and a pan as the pictures arrive, then the pan's red edge swells outwards into a pattern of melting dots, red, then yellow, then blue, and the blue opens onto the page. Plain 2D canvas, no WebGL */
+/* the loading animation: a yolk, dots that melt into an egg and a pan as the pictures arrive, then the finished pan turns out to be a poster: it is torn in two and the posters under it are ripped away, down to the page. Plain 2D canvas, no WebGL */
 window.lid = (() => {
   const box = document.getElementById('load'), [big, egg] = box.querySelectorAll('canvas'), bg = big.getContext('2d'), eg = egg.getContext('2d');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, me = { p: 0 }, away = {}, T0 = performance.now();
@@ -44,34 +44,51 @@ window.lid = (() => {
     }
     eg.putImageData(pic, 0, 0);
   }
-  /* the way out: one cheap repeating field, cut higher or lower by how far the wave has come from the edge of the pan. Outside in: what was there (dark, or the pan itself), red, yellow, blue, the page */
-  let W, H, K, img, px, cx, cy, sx, sy, dx, dy, far, pal, rim, cell, soft, ground, eggW = 0, finer = 1;
-  const BLUE = .82, YOLK = 1.36, RED = 2.05;              // where blue turns to yellow, yellow to red, and red to what was there
-  function size() {
-    const w = box.clientWidth || innerWidth, h = box.clientHeight || innerHeight, s = Math.min(devicePixelRatio || 1, Math.sqrt(480000 / (w * h))) * finer;
-    W = big.width = Math.max(1, Math.round(w * s)); H = big.height = Math.max(1, Math.round(h * s)); img = bg.createImageData(W, H); px = new Uint32Array(img.data.buffer);
-    K = 6.28319 / Math.max(92, Math.min(156, Math.min(w, h) * .19)) / s; far = Math.hypot(W, H) / 2;
-    const row = (n, f) => Float32Array.from({ length: n }, (_, i) => f(i + .5 - n / 2));
-    cx = row(W, v => Math.cos(v * K)); cy = row(H, v => Math.cos(v * K)); sx = row(W, v => .2 * Math.sin(v * K)); sy = row(H, v => -Math.sin(v * K)); dx = row(W, v => v * v); dy = row(H, v => v * v);
-    soft = K * 1.1; cell = 6.28319 / K; eggW = egg.clientWidth || eggW; const k = eggW / 240 * W / w; rim = 58 * k;
-    const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = W; c.height = H; g.fillStyle = '#1D1A18'; g.fillRect(0, 0, W, H); g.drawImage(egg, W / 2 - 120 * k, H / 2 - 120 * k, 240 * k, 240 * k); ground = new Uint32Array(g.getImageData(0, 0, W, H).data.buffer);
-    const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
-    pal = Uint32Array.from({ length: 540 }, (_, i) => { const m = i / 256, c = mix(mix([35, 73, 180], [239, 178, 43], cl((m - BLUE) / soft + .5)), [197, 49, 27], cl((m - YOLK) / soft + .5)); return i ? (Math.round(cl(m / soft) * 255) << 24 | c[2] << 16 | c[1] << 8 | c[0]) >>> 0 : 0; });
+  /* the way out: the pan is the top poster of a stack. It is torn in two, then HOT, EAT and NOW are ripped off in turn, down to the page. The posters are printed one at a time while the pan is still filling */
+  const RED = '#C5311B', BLUE = '#2349B4', YOLK = '#EFB22B', CREAM = '#F6F0E3', INK = '#1D1A18', END = 1750;
+  const out = v => 1 - (1 - v) ** 3, rnd = s => () => (s = (s * 16807) % 2147483647) / 2147483647, breathe = () => new Promise(r => setTimeout(r, 0));
+  const make = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
+  let W, H, D, stack = [], made = '', busy = null, paper = null;
+  const sizeNow = () => { const w = box.clientWidth || innerWidth, h = box.clientHeight || innerHeight, d = Math.min(devicePixelRatio || 1, Math.sqrt(1200000 / (w * h))); return [Math.round(w * d), Math.round(h * d), d]; };
+  function glyph(ch, w, h, col, seed) {                                    // one letter stretched to its box, with rough sides and ink that never took
+    const a = make(w, h), c = a.getContext('2d'), r = rnd(seed); c.font = '400 400px "Gasoek One",Anton,Impact,sans-serif';
+    const m = c.measureText(ch), l = m.actualBoundingBoxLeft, t = m.actualBoundingBoxAscent; c.fillStyle = col; c.save(); c.scale(w / (l + m.actualBoundingBoxRight), h / (t + m.actualBoundingBoxDescent)); c.fillText(ch, l, t); c.restore();
+    const b = make(w, h), k = b.getContext('2d'), st = Math.max(2, Math.round(3 * D)); let off = 0;
+    for (let y = 0; y < b.height; y += st) { const n = Math.min(st, b.height - y); off = off * .82 + (r() - .5) * 5 * D; k.drawImage(a, 0, y, b.width, n, off, y, b.width, n); }
+    k.globalCompositeOperation = 'destination-out'; for (let i = 0; i < w * h / (2600 * D * D); i++) { const x = r() * w, y = r() * h, z = (6 + r() * r() * 90) * D; k.fillRect(x, y, z, (.6 + r() * 1.9) * D); }
+    return b;
   }
-  let slow = 0;
-  function wave(t) {
-    if (slow > 2 && finer > .5) { slow = 0; finer *= .75; size(); }        // resizing empties the canvas, so it happens just before a redraw
-    const t0 = performance.now(), wide = far * .85, reach = (t * .62 + t * t * .38) * (far - rim + wide), swell = 1.5 * cl(t / .16);
-    for (let y = 0, o = 0; y < H; y++) { const a = cy[y], b = sy[y], c = dy[y];
-      for (let x = 0; x < W; x++, o++) {
-        let d = Math.sqrt(dx[x] + c) - rim; if (d < 0) d *= -3.2;                     // the pan and the egg are taken last, from their edge inwards
-        let s = (reach - d) / wide; s = s < 0 ? 0 : s > 1 ? 1 : s;
-        let m = 3.05 - 4.2 * s - cx[x] * a - sx[x] * b; if (d < cell) m -= swell * (1 - d / cell) * (1 - s);
-        if (m <= 0) px[o] = 0; else if (m >= RED) px[o] = ground[o]; else if (m < RED - soft) px[o] = pal[m * 256 | 0];
-        else { const g = ground[o], u = (RED - m) / soft, v = 1 - u; px[o] = (0xff000000 | (27 * u + (g >> 16 & 255) * v) << 16 | (49 * u + (g >> 8 & 255) * v) << 8 | 197 * u + (g & 255) * v) >>> 0; }
-      } }
-    bg.putImageData(img, 0, 0);
-    slow = performance.now() - t0 > 15 ? slow + 1 : 0;
+  async function print(bg, fg, word, seed) {
+    const s = make(W, H), c = s.getContext('2d'), n = word.length, tall = H > W, p = .05 * Math.min(W, H), gap = p * .55, lw = tall ? W - 2 * p : (W - 2 * p - gap * (n - 1)) / n, lh = tall ? (H - 2 * p - gap * (n - 1)) / n : H - 2 * p; c.fillStyle = bg; c.fillRect(0, 0, W, H);
+    for (let i = 0; i < n; i++) { c.drawImage(glyph(word[i], lw, lh, fg, seed + i * 31), p + (tall ? 0 : i * (lw + gap)), p + (tall ? i * (lh + gap) : 0)); await breathe(); }
+    if (paper) { const k = Math.max(W / paper.width, H / paper.height) * 1.02; c.globalCompositeOperation = 'multiply'; c.drawImage(paper, 0, 0, paper.width * k, paper.height * k); }
+    s.ink = `rgb(${[...c.getImageData(1, 1, 1, 1).data].slice(0, 3)})`; return s;
+  }
+  /* a sheet torn in two along a line; side -1 is left of it or above it. P is the print, F the white of the paper that shows along the tear */
+  function halves(x0, y0, x1, y1, amp, seed, up, seed2) {
+    const r = rnd(seed), q = rnd(seed2), L = Math.hypot(x1 - x0, y1 - y0), n = Math.max(8, Math.round(L / (9 * D))), nx = -(y1 - y0) / L, ny = (x1 - x0) / L, T = [], z = 60 * D; let a = 0;
+    for (let i = 0; i <= n; i++) { a = a * .94 + (r() - .5) * amp * D * .42; const b = a + (r() - .5) * 5 * D, f = i / n; T.push([x0 + (x1 - x0) * f + nx * b, y0 + (y1 - y0) * f + ny * b]); }
+    return [-1, 1].map(s => { const shut = E => up ? [...E, [s < 0 ? -z : W + z, H + z], [s < 0 ? -z : W + z, -z]] : [...E, [W + z, s < 0 ? -z : H + z], [-z, s < 0 ? -z : H + z]]; return { s, P: shut(T), F: shut(T.map(([x, y]) => { const e = -s * (4 + q() * 9) * D; return up ? [x + e, y] : [x, y + e]; })) }; });
+  }
+  async function prepare() {
+    [W, H, D] = sizeNow(); const m = 60 * D, key = W + 'x' + H; big.width = W; big.height = H;
+    stack = [{ at: 0, up: true, h: halves(W * .56, -m, W * .43, H + m, 60, 11, true, 3) }, { at: 330, up: false, h: halves(-m, H * .62, W + m, H * .4, 60, 23, false, 5) }, { at: 660, up: true, h: halves(W * .36, -m, W * .64, H + m, 70, 41, true, 7) }, { at: 990, up: false, h: halves(-m, H * .42, W + m, H * .58, 70, 57, false, 9) }];
+    stack[1].sheet = await print(YOLK, RED, 'HOT', 9); stack[2].sheet = await print(RED, CREAM, 'EAT', 17); stack[3].sheet = await print(BLUE, CREAM, 'NOW', 29); made = key;
+  }
+  const soon = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]).catch(() => {});
+  const trace = P => { bg.beginPath(); P.forEach(([x, y], i) => i ? bg.lineTo(x, y) : bg.moveTo(x, y)); bg.closePath(); };
+  function half(sheet, { P, F }, x, y, a, px, py, lift) {
+    bg.save(); bg.translate(px + x, py + y); bg.rotate(a); bg.translate(-px, -py);
+    bg.save(); bg.translate(0, lift * 14 * D); bg.fillStyle = `rgba(12,8,6,${.34 * cl(lift)})`; trace(F); bg.fill(); bg.restore();
+    bg.fillStyle = CREAM; trace(F); bg.fill(); trace(P); bg.fillStyle = sheet.ink; bg.fill(); bg.clip(); bg.drawImage(sheet, 0, 0); bg.restore();
+  }
+  function rip(f) {
+    const t = f * END, top = stack.findIndex(l => t <= l.at); bg.clearRect(0, 0, W, H);
+    for (let i = top < 0 ? stack.length - 1 : top; i >= 0; i--) {            // nothing under a whole poster can be seen, so it isn't drawn
+      const l = stack[i], v = t - l.at; if (v > 760) continue; if (v <= 0) { bg.drawImage(l.sheet, 0, 0); continue; }
+      const j = Math.min(1, v / 110), go = cl((v - 70) / 640) ** 3, gap = 9 * out(j) * D;      // a short, stiff first give, then it goes
+      for (const h of l.h) { const s = h.s, far = s * (gap + go * (l.up ? W : H) * .95); l.up ? half(l.sheet, h, far, go * H * .1, s * (.012 * j + go * .34), s < 0 ? 0 : W, H, .3 + j) : half(l.sheet, h, s * go * W * .06, far, s * (.01 * j + go * .22), s < 0 ? W : 0, s < 0 ? 0 : H, .3 + j); }
+    }
   }
   const run = (ms, f) => new Promise(done => { const s = performance.now(); (function go(now) { const t = cl((now - s) / ms); f(t); t < 1 ? requestAnimationFrame(go) : done(); })(s); });
   /* the egg follows the real progress, but never quicker than this */
@@ -83,12 +100,14 @@ window.lid = (() => {
     drawEgg(q, 13 * pop(t / 420) + Math.sin(t / 190) * 1.1, 1);
     q >= 1 ? ready() : requestAnimationFrame(step);
   })(T0);
+  if (!calm) { const im = new Image(); im.src = 'img/crease.webp'; busy = Promise.all([soon(im.decode().then(() => { paper = im; }), 3000), soon(document.fonts.load('400 40px "Gasoek One"', 'HOTEANW'), 3000)]).then(prepare); }
   me.gone = new Promise(r => { away.done = r; });
   me.full = () => { me.p = 1; return whole; };
   me.open = async () => {
     if (calm) { box.classList.add('up'); setTimeout(() => box.remove(), 450); away.done(); return; }
-    drawEgg(1, 13, 1); size(); wave(0); box.classList.add('open');
-    egg.hidden = true; await run(1400, wave); box.remove(); away.done();
+    await soon(busy, 2500); if (made !== sizeNow().slice(0, 2).join('x')) await prepare();      // not ready, or the window changed size
+    drawEgg(1, 13, 1); const s = stack[0].sheet = make(W, H), c = s.getContext('2d'), k = (egg.clientWidth || 240) * D; c.fillStyle = s.ink = INK; c.fillRect(0, 0, W, H); c.drawImage(egg, (W - k) / 2, (H - k) / 2, k, k);
+    rip(0); box.classList.add('open'); egg.hidden = true; await run(END, rip); box.remove(); away.done();
   };
   return me;
 })();
